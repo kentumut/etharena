@@ -1,0 +1,51 @@
+services:
+  backend:
+    image: backend-dev
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: dev
+      args:
+        BUILD_TARGET: dev
+    depends_on:
+      - postgres
+    env_file:
+      - .env
+    volumes:
+      - ./backend/app:/app
+    ports:
+      - "8000:8000"
+
+  # frontend:
+  #   image: frontend-dev
+  #   build:
+  #     context: ./frontend
+  #     dockerfile: Dockerfile
+  #     target: dev
+  #     args:
+  #       BUILD_TARGET: dev
+  #   depends_on:
+  #     - backend
+  #   env_file:
+  #     - .env
+  #   volumes:
+  #     - ./frontend/app:/app/app
+  #     - ./frontend/components:/app/components
+  #     - ./frontend/lib:/app/lib
+  #     - ./frontend/hooks:/app/hooks
+  #     - ./frontend/public:/app/public
+  #     - ./frontend/styles:/app/styles
+  #     - ./frontend/next.config.ts:/app/next.config.ts
+  #     - ./frontend/tsconfig.json:/app/tsconfig.json
+  #   ports:
+  #     - "3000:3000"
+
+  postgres:
+    image: postgres:latest
+    env_file:
+      - .env
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+volumes:
+  postgres-data:

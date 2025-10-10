@@ -1,0 +1,5 @@
+# API Part
+fastapi[standard]==0.118.3
+pydantic==2.12.0
+pydantic-settings==2.11.0
+
