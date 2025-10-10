@@ -2,5 +2,5 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 
-class QuestionResponse(BaseModel):
+class AnswerResponse(BaseModel):
     id: UUID  # UUID7?
