@@ -13,7 +13,7 @@ Requirements:
   - pip install google-generativeai
 
 Notes:
-  - This script reads the extraction instructions from ./extractionPrompt.md
+  - This script reads the extraction instructions from extractionPrompt.md (located at the project root). For backwards compatibility, it also checks next to this script.
   - It uploads the input PDF to Gemini and requests a JSON-only response.
   - The model name is set to "gemini-2.5-flash". If this model name is not yet available
     in your region or SDK version, try a close alternative (e.g., "gemini-2.0-flash").
@@ -34,7 +34,20 @@ except Exception as e:  # pragma: no cover
 
 
 MODEL_NAME = "gemini-2.5-flash"
-PROMPT_FILE = os.path.join(os.path.dirname(__file__), "extractionPrompt.md")
+# Resolve prompt location: try next to this script and then at project root.
+_PROMPT_CANDIDATES = [
+    os.path.join(os.path.dirname(__file__), "extractionPrompt.md"),
+    os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "extractionPrompt.md")),
+]
+
+def _resolve_prompt_file() -> str:
+    for p in _PROMPT_CANDIDATES:
+        if os.path.isfile(p):
+            return p
+    # If none found, return preferred root path for error clarity
+    return _PROMPT_CANDIDATES[-1]
+
+PROMPT_FILE = _resolve_prompt_file()
 
 
 def load_prompt(path: str) -> str:
