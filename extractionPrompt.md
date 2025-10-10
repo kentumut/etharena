@@ -18,7 +18,7 @@ Output valid JSON only.
   "questions": [{
     "id": "string",
     "points": "integer", 
-    "type": "true_false|multiple_choice|open_ended|ordering",
+    "type": "true_false|multiple_choice|numerical|open_ended|ordering",
     "text": "string (markdown with question, sub-questions, hints, code blocks, etc.)",
     "answer": "string (markdown for answer input)"
   }]
