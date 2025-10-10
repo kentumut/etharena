@@ -7,6 +7,7 @@ Extract ETH exam questions into JSON. Parse questions using existing IDs (e.g., 
 - Question types:
   - `true_false`: statements with checkboxes
   - `multiple_choice`: options with checkboxes (single/multiple selection)
+  - `numerical`: number input field
   - `open_ended`: free-form answer space
   - `ordering`: items to sequence
 
