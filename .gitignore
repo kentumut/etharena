@@ -140,3 +140,7 @@ fabric.properties
 # Environment files
 .env
 .env.prod
+
+# Ignore all Python __pycache__ directories
+__pycache__/
+**/__pycache__/
