@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from .api import routers
 from .config import app_settings
 from .db import initialize as initialize_db, close as close_db
+from .ai import client
 
 
 @asynccontextmanager
@@ -12,6 +13,7 @@ async def lifespan(app: FastAPI):
     initialize_db()
     yield
     close_db()
+    await client.aclose()
 
 
 app = FastAPI(

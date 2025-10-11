@@ -8,7 +8,7 @@ from .embedding import embed_strings
 from .schemas import QuestionResponse, AnswerCreate, FeedbackResponse
 from .db import get_questions, put_questions, get_questions_by_id
 
-client = genai.Client()
+client = genai.Client().aio
 
 MODEL = "gemini-2.5-flash"
 
@@ -99,13 +99,16 @@ async def extract_question_from_file(
 
     """
 
-    response = await asyncio.to_thread(
-        client.models.generate_content,
+    response = await client.models.generate_content(
         model=MODEL,
         contents=[
             genai.types.Part.from_text(text=EXTRACT_QUESTIONS_PROMPT),
             genai.types.Part.from_bytes(data=file, mime_type=mime_type),
         ],
+        config=genai.types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=QuestionResponse,  # TODO: Add a separate model
+        ),
     )
     question = QuestionResponse.model_validate(
         {**response.model_dump(), "aiGen": False}
@@ -157,17 +160,17 @@ async def generate_hint(
     )
 
     # Call the AI model
-    response = await asyncio.to_thread(
-        client.models.generate_content,
+    response = await client.models.generate_content(
         model=MODEL,
         contents=[genai.types.Part.from_text(text=prompt)],
-        config={"response_mime_type": "application/json"},
+        config={
+            "response_mime_type": "application/json",
+            "response_schema": "string",
+        },
     )
-
-    try:
-        return response.model_dump()["hint"]
-    except KeyError as e:
-        raise RuntimeError(f"Invalid hint response format: {e}")
+    if response.text is None:
+        raise ValueError("AI response is empty")
+    return response.text
 
 
 async def check_answer(questionId: str, userAnswer: AnswerCreate) -> bool:
@@ -177,14 +180,17 @@ async def check_answer(questionId: str, userAnswer: AnswerCreate) -> bool:
     TODO: Make multiple levels of correctness
     """
     question = get_questions_by_id([questionId])[0]
-    response = await asyncio.to_thread(
-        client.models.generate_content,
+    response = await client.models.generate_content(
         model=MODEL,
         contents=[
             genai.types.Part.from_text(
                 text=f"Check if the answer '{userAnswer}' is correct for the question '{question.question}'. Answer with 'true' or 'false'."
             )
         ],
+        config=genai.types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema="true|false",
+        ),
     )
     if response.text is None:
         raise RuntimeError("AI response is empty")
@@ -209,13 +215,12 @@ async def generate_feedback(
             question.answer if hasattr(question, "answer") else str(question)
         ),
     )
-    response = await asyncio.to_thread(
-        client.models.generate_content,
+    response = await client.models.generate_content(
         model=MODEL,
         contents=genai.types.Part.from_text(text=prompt),
-        config={"response_mime_type": "application/json"},
+        config={
+            "response_mime_type": "application/json",
+            "response_schema": FeedbackResponse,
+        },
     )
-    if not hasattr(response, "text") or response.text is None:
-        raise RuntimeError("AI response is empty")
-
     return FeedbackResponse.model_validate(response.model_dump())
