@@ -1,7 +1,7 @@
 from uuid import UUID, uuid4
 from pydantic import BaseModel, Field
 
-from backend.app.schemas.answer import AnswerResponse, AnswerType
+from .answer import AnswerResponse, AnswerType
 
 
 class QuestionResponse(BaseModel):

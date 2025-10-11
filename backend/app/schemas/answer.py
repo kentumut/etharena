@@ -7,6 +7,7 @@ class AnswerType(IntEnum):
     NUMERIC = 1
     TRUEFALSE = 2
     OPENENDED = 3
+    MULTIPLECHOICE = 4
 
 
 class AnswerResponse(BaseModel):

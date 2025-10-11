@@ -7,8 +7,6 @@ services:
       target: dev
       args:
         BUILD_TARGET: dev
-    depends_on:
-      - postgres
     env_file:
       - .env
     volumes:
@@ -40,13 +38,6 @@ services:
   #   ports:
   #     - "3000:3000"
 
-  postgres:
-    image: postgres:latest
-    env_file:
-      - .env
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
-
   qdrant:
     image: qdrant/qdrant:latest
     ports:
@@ -55,5 +46,4 @@ services:
       - qdrant_data:/qdrant/storage
     restart: unless-stopped
 volumes:
-  postgres-data:
   qdrant_data:
