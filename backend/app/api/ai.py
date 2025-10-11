@@ -21,8 +21,8 @@ async def generate_question(file: UploadFile) -> list[QuestionResponse]:
 
 
 @router.post("/hints")
-async def generate_hints(question: QuestionResponse):
-    return await ai.generate_hint(question)
+async def generate_hints(question: QuestionResponse, previousHints: list[str] = []):
+    return await ai.generate_hint(question, previousHints)
 
 
 class CheckRequest(BaseModel):

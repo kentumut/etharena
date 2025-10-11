@@ -11,7 +11,24 @@ MODEL = "gemini-2.5-flash"
 
 
 EXTRACT_QUESTIONS_PROMPT = ""
-HINT_PROMPT = ""
+HINT_PROMPT = """You are a tutor. Generate a hint for this question that helps without revealing the answer.
+
+Question: {question}
+Correct Answer: {correct_answer}
+Previous Hints: {previous_hints}
+
+Guidelines:
+- Guide toward the solution without stating it directly
+- Point to relevant concepts, formulas, or approaches
+- If previous hints exist, be more specific than before
+- Keep it brief (1-3 sentences)
+
+Return JSON:
+```json
+{{
+    "hint": "Your hint text here"
+}}
+```"""
 CHECK_PROMPT = ""
 FEEDBACK_PROMPT = """You are an assistant tasked with comparing and assessing two answers for open-ended questions. Your task is to compare a user answer with a provided answer (both containing lists of statements) and determine the level of correctness. Use the following criteria for your assessment:
 
@@ -89,7 +106,43 @@ async def generate_hint(
 
     We can add previous hints
     """
-    raise NotImplementedError
+    # Get the correct answer
+    correct_answer = "Not provided"
+    if question.answer is not None:
+        correct_answer = question.answer.answer
+
+    # Format previous hints
+    hints_text = (
+        "None"
+        if not previousHints
+        else "\n".join([f"- {hint}" for hint in previousHints])
+    )
+
+    # Generate the prompt
+    prompt = HINT_PROMPT.format(
+        question=question.question,
+        correct_answer=correct_answer,
+        previous_hints=hints_text,
+    )
+
+    # Call the AI model
+    response = await asyncio.to_thread(
+        client.models.generate_content,
+        model=MODEL,
+        contents=[genai.types.Part.from_text(text=prompt)],
+        config={"response_mime_type": "application/json"},
+    )
+
+    if not hasattr(response, "text") or response.text is None:
+        raise RuntimeError("AI response is empty")
+
+    try:
+        hint_data = json.loads(response.text)
+        if "hint" not in hint_data:
+            raise ValueError("Response missing 'hint' field")
+        return hint_data["hint"]
+    except json.JSONDecodeError as e:
+        raise RuntimeError(f"Failed to parse AI response as JSON: {e}")
 
 
 async def check_answer(question: QuestionResponse, userAnswer: AnswerResponse) -> bool:
