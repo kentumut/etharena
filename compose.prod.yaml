@@ -9,8 +9,15 @@ services:
       ACCESS_SECRET: ${ACCESS_SECRET}
       REFRESH_SECRET: ${REFRESH_SECRET}
       GEMINI_API_KEY: ${GEMINI_API_KEY}
-    ports:
-      - "8000:8000"
+    #ports:
+    #  - "8000:8000"
+    expose:
+      - 8000
+    labels:
+      traefik.enable: true
+      traefik.http.routers.backend.entrypoints: web
+      traefik.http.routers.backend.rule: PathPrefix(`/api`)
+      traefik.http.services.backend.loadbalancer.server.port: 8000
 
   frontend:
     container_name: frontend-prod
@@ -18,8 +25,15 @@ services:
     restart: unless-stopped
     environment:
       NEXT_PUBLIC_BACKEND_URL: ${BACKEND_URL}
-    ports:
-      - "3000:3000"
+    #ports:
+    #  - "3000:3000"
+    expose:
+      - 80
+    labels:
+      traefik.enable: true
+      traefik.http.routers.frontend.entrypoints: web
+      traefik.http.routers.frontend.rule: PathPrefix(`/`)
+      traefik.http.services.frontend.loadbalancer.server.port: 3000
 
   qdrant:
     image: qdrant/qdrant:latest
@@ -28,5 +42,17 @@ services:
     volumes:
       - qdrant_data:/qdrant/storage
     restart: unless-stopped
+  
+  traefik:
+    image: traefik
+    command:
+      - --providers.docker=true
+      - --entrypoints.web.address=8080
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+  
 volumes:
   qdrant_data:
