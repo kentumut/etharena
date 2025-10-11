@@ -1,5 +1,5 @@
 from typing import Annotated
-from fastapi import APIRouter, Request, Depends
+from fastapi import APIRouter, HTTPException, Request, Depends
 from pydantic import BaseModel, ValidationError
 
 
@@ -11,7 +11,7 @@ class User(BaseModel):
     name: str
 
 
-def extract_user(request: Request) -> User | None:
+async def extract_user(request: Request) -> User | None:
     id = request.headers.get("X-User-Id")
     name = request.headers.get("X-User-Name")
     try:
@@ -20,6 +20,17 @@ def extract_user(request: Request) -> User | None:
         return None
 
 
-@router.get("/me", response_model=User|None)
-def auth_me(user: Annotated[User|None, Depends(extract_user)]):
+async def extract_user_id(request: Request) -> str | None:
+    user_id = request.headers.get("X-User-Id")
+    if user_id is None:
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    return user_id
+
+
+UserDep = Annotated[User | None, Depends(extract_user)]
+UserIdDep = Annotated[str, Depends(extract_user_id)]
+
+
+@router.get("/me", response_model=User | None)
+def auth_me(user: UserDep):
     return user

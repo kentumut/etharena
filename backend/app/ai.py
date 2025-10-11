@@ -12,7 +12,7 @@ from .schemas import (
     HintResponse,
     CheckAnswerResponse,
 )
-from .db import get_questions, put_questions, get_questions_by_id
+from .db.qdrant import get_questions, put_questions, get_questions_by_id
 
 client = genai.Client().aio
 
