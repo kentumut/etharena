@@ -1,2 +1,2 @@
 # We ignore the .env files
-.env
+../.env
