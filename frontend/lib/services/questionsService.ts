@@ -104,8 +104,8 @@ export async function generateQuestion({
     source instanceof File
       ? source
       : new File([source], filename ?? "selection.png", {
-          type: source.type || "image/png",
-        });
+        type: source.type || "image/png",
+      });
 
   console.log("File to send :", fileToSend.size);
   console.log("File to send type :", fileToSend.type);
@@ -137,22 +137,22 @@ function normalizeAnswer(value: string | undefined | null): string {
   return (value ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 }
 
-const hints: Record<string, string> = IS_TEST
+const mockHints: Record<string, string> = IS_TEST
   ? {
-      [mockQuestions[0].id]: "Average the three class fractions as decimals.",
-      [mockQuestions[1].id]: "Simplify 2/4 first before deciding True/False.",
-      [mockQuestions[2].id]: "Consider symmetry and evenly spaced numbers.",
-    }
+    [mockQuestions[0].id]: "Average the three class fractions as decimals.",
+    [mockQuestions[1].id]: "Simplify 2/4 first before deciding True/False.",
+    [mockQuestions[2].id]: "Consider symmetry and evenly spaced numbers.",
+  }
   : {};
 
-export async function getHint(params: { questionId: string }): Promise<string> {
-  const { questionId } = params;
+export async function getHint(params: { questionId: string, hints?: string[] }): Promise<string> {
+  const { questionId, hints } = params;
   // Return a canned hint from the mock map or a generic fallback
   return apiClient.fetchJson<string>(
     `/question/hints?questionId=${questionId}`,
     {
       method: "POST",
-      body: hints[questionId] || "",
+      body: JSON.stringify(hints || []),
     },
   );
 }
