@@ -17,7 +17,7 @@ async def generate_question(file: UploadFile) -> list[QuestionResponse]:
         content, mime_type="application/pdf"
     )
 
-    return await ai.get_or_generate_similar_questions(questions)
+    return []
 
 
 @router.post("/hints")

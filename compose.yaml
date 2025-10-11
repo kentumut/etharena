@@ -14,30 +14,31 @@ services:
     ports:
       - "8000:8000"
 
-  # frontend:
-  #   image: frontend-dev
-  #   build:
-  #     context: ./frontend
-  #     dockerfile: Dockerfile
-  #     target: dev
-  #     args:
-  #       BUILD_TARGET: dev
-  #   depends_on:
-  #     - backend
-  #   env_file:
-  #     - .env
-  #   volumes:
-  #     - ./frontend/app:/app/app
-  #     - ./frontend/components:/app/components
-  #     - ./frontend/lib:/app/lib
-  #     - ./frontend/hooks:/app/hooks
-  #     - ./frontend/public:/app/public
-  #     - ./frontend/styles:/app/styles
-  #     - ./frontend/next.config.ts:/app/next.config.ts
-  #     - ./frontend/tsconfig.json:/app/tsconfig.json
-  #   ports:
-  #     - "3000:3000"
-
+  frontend:
+    image: frontend-dev
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: dev
+      args:
+        BUILD_TARGET: dev
+    depends_on:
+      - backend
+    env_file:
+      - .env
+    environment:
+      - NEXT_PUBLIC_BACKEND_URL=http://backend:8000
+    volumes:
+      - ./frontend/app:/app/app
+      - ./frontend/components:/app/components
+      - ./frontend/lib:/app/lib
+      - ./frontend/hooks:/app/hooks
+      - ./frontend/public:/app/public
+      - ./frontend/styles:/app/styles
+      - ./frontend/next.config.mjs:/app/next.config.mjs
+      - ./frontend/tsconfig.json:/app/tsconfig.json
+    ports:
+      - "3000:3000"
   qdrant:
     image: qdrant/qdrant:latest
     ports:
