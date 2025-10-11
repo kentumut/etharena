@@ -1,5 +1,6 @@
-const IS_TEST = process.env.NEXT_PUBLIC_ENV === "test"
 import { apiClient } from "@/lib/fetching"
+
+const IS_TEST = process.env.NEXT_PUBLIC_ENV === "test"
 
 
 export interface QuestionAnswer {
@@ -85,7 +86,7 @@ export async function generateQuestion({ source, filename }: GenerateQuestionReq
   const formData = new FormData()
   formData.append("file", fileToSend, fileToSend.name)
 
-  return (await apiClient.fetchWithJsonResponse<Question[]>("/question/generate", { body: formData }))[0]
+  return (await apiClient.fetchWithJsonResponse<Question[]>("/question/generate", { body: formData, method: 'POST' }))[0]
 
 }
 
@@ -128,5 +129,24 @@ export async function getHint(params: { questionId: string }): Promise<string> {
     body: JSON.stringify(
       hints[questionId] || []
     ),
+  })
+}
+
+
+export async function checkQuestion(params: { questionId: string; userAnswer: string }): Promise<boolean> {
+  const { questionId, userAnswer } = params
+  return apiClient.fetchJson<boolean>("/question/check", {
+    method: "POST",
+    body: JSON.stringify({ questionId, userAnswer: { value: userAnswer } }),
+    headers: { "Content-Type": "application/json" },
+  })
+}
+
+export async function getFeedback(params: { questionId: string; userAnswer: string }): Promise<string> {
+  const { questionId, userAnswer } = params
+  return apiClient.fetchJson<string>("/question/feedback", {
+    method: "POST",
+    body: JSON.stringify({ questionId, userAnswer: { value: userAnswer } }),
+    headers: { "Content-Type": "application/json" },
   })
 }

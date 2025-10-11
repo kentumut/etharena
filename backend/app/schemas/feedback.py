@@ -1,8 +1,8 @@
 from pydantic import BaseModel, Field
 
 
-class HintResponse(BaseModel):
-    """Schema for hint generation response"""
+class FeedbackResponse(BaseModel):
+    """Schema for feedback generation response"""
 
     comparison_result: str = Field(
         ...,

@@ -5,7 +5,7 @@ from typing import Any
 from google import genai
 
 from .embedding import embed_strings
-from .schemas import QuestionResponse, AnswerCreate, HintResponse
+from .schemas import QuestionResponse, AnswerCreate, FeedbackResponse
 from .db import get_questions, put_questions, get_questions_by_id
 
 client = genai.Client()
@@ -127,7 +127,9 @@ async def get_or_generate_similar_questions(
     return list({q.id: q for qs in question_lists for q in qs}.values())
 
 
-async def generate_hint(questionId: str, previousHints: list[str] = []) -> HintResponse:
+async def generate_hint(
+    questionId: str, previousHints: list[str] = []
+) -> FeedbackResponse:
     """
     Generates hints for the given question and answer.
 
@@ -162,17 +164,9 @@ async def generate_hint(questionId: str, previousHints: list[str] = []) -> HintR
         config={"response_mime_type": "application/json"},
     )
 
-    if not hasattr(response, "text") or response.text is None:
-        raise RuntimeError("AI response is empty")
-
     try:
-        hint_data = json.loads(response.text)
-        # Validate and enforce the schema using Pydantic
-        validated_hint = HintResponse(**hint_data)
-        return validated_hint
-    except json.JSONDecodeError as e:
-        raise RuntimeError(f"Failed to parse AI response as JSON: {e}")
-    except Exception as e:
+        return response.model_dump()["hint"]
+    except KeyError as e:
         raise RuntimeError(f"Invalid hint response format: {e}")
 
 
@@ -200,7 +194,7 @@ async def check_answer(questionId: str, userAnswer: AnswerCreate) -> bool:
 
 async def generate_feedback(
     questionId: str, userAnswer: AnswerCreate
-) -> dict[str, Any]:
+) -> FeedbackResponse:
     """
     Generates feedback for the given question and answer.
     Returns a dictionary with the feedback data.
@@ -223,16 +217,5 @@ async def generate_feedback(
     )
     if not hasattr(response, "text") or response.text is None:
         raise RuntimeError("AI response is empty")
-    try:
-        feedback_data: dict[str, Any] = json.loads(response.text)
-        required_fields = [
-            "comparison_result",
-            "justification",
-            "consistent_statements",
-            "inconsistent_statements",
-        ]
-        if not all(field in feedback_data for field in required_fields):
-            raise ValueError("Response missing required fields")
-        return feedback_data  # Return the parsed dictionary
-    except json.JSONDecodeError as e:
-        raise RuntimeError(f"Failed to parse AI response as JSON: {e}")
+
+    return FeedbackResponse.model_validate(response.model_dump())
