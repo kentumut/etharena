@@ -1,28 +1,28 @@
 "use client";
 
-import Image from "next/image";
-import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ChangeEvent, DragEvent, MouseEvent, WheelEvent } from "react";
-import { Upload, MessageSquare, Scissors } from "lucide-react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { Scissors, Upload } from "lucide-react";
+import Link from "next/link";
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
+import type { ChangeEvent, DragEvent, MouseEvent, WheelEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { LatexRenderer } from "@/components/LatexRenderer";
+import { TeamBanner } from "@/components/team-banner";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
-import { cn } from "@/lib/utils";
-import { LatexRenderer } from "@/components/LatexRenderer";
+import { apiClient } from "@/lib/fetching";
 import { geist } from "@/lib/fonts";
 import {
-  generateQuestion,
-  type Question,
   checkAnswer,
+  generateQuestion,
   getHint,
+  type Question,
 } from "@/lib/services/questionsService";
-import { TeamBanner } from "@/components/team-banner";
+import { cn } from "@/lib/utils";
 
 GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
@@ -78,6 +78,7 @@ export default function EthArenaPage() {
     [],
   );
   const [debugChoiceCount, setDebugChoiceCount] = useState(4);
+  const [userName, setUserName] = useState<string>("some strange person");
   const editor = useEditor({
     extensions: [StarterKit],
     content: "<p>Write your answer here.</p>",
@@ -583,6 +584,18 @@ export default function EthArenaPage() {
   }, [handleConfirmSelections, renderedPages.length, selections.length]);
 
   useEffect(() => {
+    const fetchUserName = async () => {
+      try {
+        const user = await apiClient.fetchJson<{ id: string; name: string } | null>("/auth/me");
+        setUserName(user?.name || "Guest");
+      } catch {
+        setUserName("Guest");
+      }
+    };
+    void fetchUserName();
+  }, []);
+
+  useEffect(() => {
     if (selectionConfirmed && selections.length === 0) {
       setSelectionConfirmed(false);
       setQuestionData(null);
@@ -805,17 +818,17 @@ export default function EthArenaPage() {
           </span>
         </Link>
         <div className="fixed top-6 right-6 z-20 text-red-600 font-bold">
-          Hi, username
+          Hi, {userName}
         </div>
 
         <div className="flex flex-col items-center gap-3 text-center">
-        <h1
-          id="main-title"
-          className="mb-0 mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl transform translate-y-6 sm:translate-y-8 lg:translate-y-10"
-          style={{ textShadow: '0 2px 12px rgba(0,0,0,0.35)' }}
-        >
-          What are we studying together?
-        </h1>
+          <h1
+            id="main-title"
+            className="mb-0 mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl transform translate-y-6 sm:translate-y-8 lg:translate-y-10"
+            style={{ textShadow: '0 2px 12px rgba(0,0,0,0.35)' }}
+          >
+            What are we studying together?
+          </h1>
           <div className="mt-6 md:mt-8 flex w-full justify-center items-center min-h-[35vh] md:min-h-[45vh]">
             <div
               role="button"
@@ -857,7 +870,7 @@ export default function EthArenaPage() {
               />
             </div>
           </div>
-          
+
           {error && <p className="text-sm text-red-300">{error}</p>}
           {renderedPages.length > 0 && !selectionConfirmed && (
             <div className="mt-8 flex w-full flex-col items-center gap-6">
@@ -1108,8 +1121,8 @@ export default function EthArenaPage() {
                             isAnswerCorrect === true
                               ? "border-2 border-green-500/80"
                               : isAnswerCorrect === false
-                              ? "border-2 border-red-500/80"
-                              : "border border-neutral-800 group-hover:border-red-400",
+                                ? "border-2 border-red-500/80"
+                                : "border border-neutral-800 group-hover:border-red-400",
                           )}
                           style={{ width: displayWidth, height: displayHeight }}
                         >
@@ -1216,8 +1229,8 @@ export default function EthArenaPage() {
                     isAnswerCorrect === true
                       ? "border-green-500/80 bg-neutral-950/80"
                       : isAnswerCorrect === false
-                      ? "border-red-500/80 bg-neutral-950/80"
-                      : "border-neutral-800 bg-neutral-950/80",
+                        ? "border-red-500/80 bg-neutral-950/80"
+                        : "border-neutral-800 bg-neutral-950/80",
                   )}
                 >
                   {renderAnswerInput()}
