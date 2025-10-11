@@ -40,13 +40,6 @@ services:
   #   ports:
   #     - "3000:3000"
 
-  postgres:
-    image: postgres:latest
-    env_file:
-      - .env
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
-
   qdrant:
     image: qdrant/qdrant:latest
     ports:
