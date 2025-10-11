@@ -95,6 +95,7 @@ def _ensure_embedding_session(model_id: str | None = None) -> None:
 
 def embed_strings(items: List[str]) -> List[List[float]]:
     """Embed strings using the locally loaded ONNX model."""
+    global USE_CUDA
     _ensure_embedding_session()
     assert _EMBEDDING_SESSION is not None
     assert _EMBEDDING_TOKENIZER is not None
@@ -105,7 +106,7 @@ def embed_strings(items: List[str]) -> List[List[float]]:
     except Exception as exc:
         if "CUDAExecutionProvider" in _EMBEDDING_PROVIDERS and USE_CUDA:
             # Retry without CUDA
-            global USE_CUDA
+            
             print("CUDA execution failed, retrying on CPU/CoreML.", file=sys.stderr)
             USE_CUDA = False
             _ensure_embedding_session()
