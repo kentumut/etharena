@@ -24,6 +24,13 @@ export interface Question {
   authorID: string;
 }
 
+export interface FeedbackResponse {
+  comparison_result: string;
+  justification: string;
+  consistent_statements: string;
+  inconsistent_statements: string;
+}
+
 const mockQuestions = [
   {
     id: "018f8e82-9d6c-7c3a-b4a4-187d5d25c111",
@@ -124,9 +131,6 @@ export async function generateQuestion({
   // Fix: Ensure answerType is a string to match the Question interface
   if (questions && questions.length > 0) {
     const question = questions[0];
-    if (typeof question.answerType !== "string") {
-      return { ...question, answerType: String(question.answerType) };
-    }
     return question;
   }
 
@@ -211,9 +215,9 @@ export async function checkAnswer(params: {
 export async function getFeedback(params: {
   questionId: string;
   userAnswer: string;
-}): Promise<string> {
+}): Promise<FeedbackResponse> {
   const { questionId, userAnswer } = params;
-  return apiClient.fetchJson<string>("/question/feedback", {
+  return apiClient.fetchJson<FeedbackResponse>("/question/feedback", {
     method: "POST",
     body: JSON.stringify({ questionId, userAnswer: { value: userAnswer } }),
     headers: { "Content-Type": "application/json" },

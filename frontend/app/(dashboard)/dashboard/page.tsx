@@ -19,7 +19,9 @@ import {
   checkAnswer,
   generateQuestion,
   getHint,
+  getFeedback,
   type Question,
+  type FeedbackResponse,
   AnswerType,
 } from "@/lib/services/questionsService";
 import { cn } from "@/lib/utils";
@@ -41,7 +43,6 @@ type RenderedPage = {
 };
 
 type PageSelection = SelectionRect & { page: number };
-
 
 export default function EthArenaPage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -72,6 +73,10 @@ export default function EthArenaPage() {
     [],
   );
   const [userName, setUserName] = useState<string>("some strange person");
+  const [feedbackData, setFeedbackData] = useState<FeedbackResponse | null>(
+    null,
+  );
+  const [isLoadingFeedback, setIsLoadingFeedback] = useState(false);
   const editor = useEditor({
     extensions: [StarterKit],
     content: "<p>Write your answer here.</p>",
@@ -437,6 +442,8 @@ export default function EthArenaPage() {
   const resetAnswerFeedback = useCallback(() => {
     setIsAnswerCorrect(null);
     setShowSolution(false);
+    setFeedbackData(null);
+    setIsLoadingFeedback(false);
   }, []);
 
   const handleClearSelections = useCallback(() => {
@@ -486,6 +493,7 @@ export default function EthArenaPage() {
     multiChoiceSelections,
     numericAnswer,
     trueFalseAnswer,
+    multiChoiceOptions,
   ]);
 
   const isAnswerReady = useMemo(() => {
@@ -511,6 +519,22 @@ export default function EthArenaPage() {
       });
       setIsAnswerCorrect(result);
       setShowSolution(false);
+
+      // Get feedback for open-ended questions
+      if (questionData.answerType === AnswerType.OPENENDED) {
+        setIsLoadingFeedback(true);
+        try {
+          const feedback = await getFeedback({
+            questionId: questionData.id,
+            userAnswer,
+          });
+          setFeedbackData(feedback);
+        } catch (error) {
+          console.error("Failed to get feedback:", error);
+        } finally {
+          setIsLoadingFeedback(false);
+        }
+      }
     } finally {
       setIsCheckingAnswer(false);
     }
@@ -1270,6 +1294,70 @@ export default function EthArenaPage() {
                     </p>
                   </div>
                 )}
+                {feedbackData &&
+                  questionData?.answerType === AnswerType.OPENENDED && (
+                    <div className="mt-3 rounded-xl border border-neutral-800 bg-neutral-900/70 p-4 text-left space-y-3">
+                      <p
+                        className={`${geist.className} text-xs uppercase tracking-[0.3em] text-red-300`}
+                      >
+                        AI Feedback
+                      </p>
+                      <div className="space-y-2">
+                        <div>
+                          <p
+                            className={`${geist.className} text-xs font-semibold text-neutral-400`}
+                          >
+                            Assessment:
+                          </p>
+                          <p
+                            className={`${geist.className} text-sm text-neutral-100`}
+                          >
+                            {feedbackData.comparison_result}
+                          </p>
+                        </div>
+                        <div>
+                          <p
+                            className={`${geist.className} text-xs font-semibold text-neutral-400`}
+                          >
+                            Justification:
+                          </p>
+                          <p
+                            className={`${geist.className} text-sm text-neutral-100`}
+                          >
+                            {feedbackData.justification}
+                          </p>
+                        </div>
+                        {feedbackData.consistent_statements && (
+                          <div>
+                            <p
+                              className={`${geist.className} text-xs font-semibold text-green-400`}
+                            >
+                              Consistent Statements:
+                            </p>
+                            <p
+                              className={`${geist.className} text-sm text-neutral-100`}
+                            >
+                              {feedbackData.consistent_statements}
+                            </p>
+                          </div>
+                        )}
+                        {feedbackData.inconsistent_statements && (
+                          <div>
+                            <p
+                              className={`${geist.className} text-xs font-semibold text-red-400`}
+                            >
+                              Inconsistent Statements:
+                            </p>
+                            <p
+                              className={`${geist.className} text-sm text-neutral-100`}
+                            >
+                              {feedbackData.inconsistent_statements}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
               </div>
             </div>
           )}
