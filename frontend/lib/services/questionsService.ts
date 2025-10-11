@@ -1,0 +1,138 @@
+const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL
+const IS_TEST = process.env.NEXT_PUBLIC_ENV === "test"
+
+export interface QuestionAnswer {
+  id: string
+  answer: string
+}
+
+export interface Question {
+  id: string
+  question: string
+  aiGen: boolean
+  answerType: number
+  answer: QuestionAnswer
+  authorID: string
+}
+
+const mockQuestions = [
+  {
+    id: "018f8e82-9d6c-7c3a-b4a4-187d5d25c111",
+    question: "Compute the class averages below:\n\nClass1: $\\frac{1}{1+12+7}=\\frac{5}{100}$  \r\nClass2: $\\frac{42}{10+8+42}=\\frac{42}{60}$  \r\nClass3: $\\frac{3}{16+1+3}=\\frac{15}{100}$  \r\nAverage: $\\frac{90}{100}/3 = \\underline{\\underline{0.3}}$",
+    aiGen: true,
+    answerType: 1,
+    answer: {
+      id: "018f8e82-9d6c-7c3a-b4a4-187d5d25c112",
+      answer: "0.3"
+    },
+    authorID: "user_001"
+  },
+  {
+    id: "018f8e82-9d6c-7c3a-b4a4-187d5d25c113",
+    question: "The expression $\\frac{2}{4}$ is equal to $0.5$. **True or False?**",
+    aiGen: false,
+    answerType: 2,
+    answer: {
+      id: "018f8e82-9d6c-7c3a-b4a4-187d5d25c114",
+      answer: "True"
+    },
+    authorID: "teacher_042"
+  },
+  {
+    id: "018f8e82-9d6c-7c3a-b4a4-187d5d25c115",
+    question: "Explain why the average value of the dataset $[1, 2, 3, 4, 5]$ is equal to the middle value.",
+    aiGen: true,
+    answerType: 3,
+    answer: {
+      id: "018f8e82-9d6c-7c3a-b4a4-187d5d25c116",
+      answer: "Because the data are evenly spaced and symmetric, the mean equals the median, which is the middle value (3)."
+    },
+    authorID: "ai_model_01"
+  },
+  {
+    id: "018f8e82-9d6c-7c3a-b4a4-187d5d25c115",
+    question: "Which of the following is the middle value of the dataset $[1, 2, 3, 4, 5]$?",
+    aiGen: true,
+    answerType: 4, // multiple choice
+    answer: {
+      id: "018f8e82-9d6c-7c3a-b4a4-187d5d25c116",
+      answer: "3"
+    },
+    choices: ["1", "2", "3", "4", "5"],
+    authorID: "ai_model_01"
+  }
+]
+
+export interface GenerateQuestionRequest {
+  source: Blob | File
+  filename?: string
+}
+
+export async function generateQuestion({ source, filename }: GenerateQuestionRequest): Promise<Question> {
+  if (!source) {
+    throw new Error("A selection image is required to generate a question")
+  }
+
+  if (IS_TEST) {
+    return mockQuestions[3]
+  }
+
+  if (!BASE_URL) {
+    throw new Error("API base URL is not configured")
+  }
+
+  const fileToSend = source instanceof File
+    ? source
+    : new File([source], filename ?? "selection.png", { type: source.type || "image/png" })
+
+  const formData = new FormData()
+  formData.append("file", fileToSend, fileToSend.name)
+
+  const res = await fetch(`${BASE_URL}/questions/generate`, {
+    method: "POST",
+    body: formData,
+  })
+
+  if (!res.ok) throw new Error("Failed to generate question")
+
+  return (await res.json()) as Question
+}
+
+function normalizeAnswer(value: string | undefined | null): string {
+  return (value ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase()
+}
+
+export async function checkAnswer(params: { questionId: string; userAnswer: string; expectedAnswer?: string }): Promise<boolean> {
+  const { questionId, userAnswer, expectedAnswer } = params
+
+  // Use mock data locally to evaluate answers
+  const matching = mockQuestions.find((q) => q.id === questionId)
+  if (matching) {
+    return normalizeAnswer(matching.answer?.answer) === normalizeAnswer(userAnswer)
+  }
+
+  if (expectedAnswer) {
+    return normalizeAnswer(expectedAnswer) === normalizeAnswer(userAnswer)
+  }
+
+  // If not found and no expected answer, fall back to a simple non-empty check
+  return normalizeAnswer(userAnswer).length > 0
+}
+
+const mockHints: Record<string, string> = {
+  [mockQuestions[0].id]: "Average the three class fractions as decimals.",
+  [mockQuestions[1].id]: "Simplify 2/4 first before deciding True/False.",
+  [mockQuestions[2].id]: "Consider symmetry and evenly spaced numbers.",
+}
+
+export async function getHint(params: { questionId: string }): Promise<string> {
+  const { questionId } = params
+  // Return a canned hint from the mock map or a generic fallback
+  return (
+    mockHints[questionId] ??
+    "Identify the key quantities and restate the problem in your own words."
+  )
+}
