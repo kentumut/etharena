@@ -8,14 +8,10 @@ const geistMono = GeistMono({
 })
 
 export const metadata: Metadata = {
-  title: {
-    default: "Tactical Operations Dashboard",
-    template: "%s | Tactical Operations Dashboard",
-  },
-  description: "Tactical command and control system",
+  title: "ETH Arena || Dashboard",
+  description: "AI-powered exam prep tool for ETH students",
 }
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
   return <div className={`${geistMono.className} min-h-screen bg-black text-white antialiased`}>{children}</div>
 }
-
