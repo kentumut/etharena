@@ -3,7 +3,8 @@ import pandas as pd
 import json
 from tqdm import tqdm
 import time
-# API key
+# API key :)
+# You should probably put it into .env
 new_api_key = "REMOVED"
 
 
