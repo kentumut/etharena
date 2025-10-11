@@ -11,3 +11,4 @@ class AnswerType(IntEnum):
 
 class AnswerResponse(BaseModel):
     id: UUID  # UUID7?
+    answer: str = Field(..., description="Answer in Markdown format")
