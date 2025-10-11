@@ -5,10 +5,10 @@ from typing import Any
 from google import genai
 
 from .embedding import embed_strings
-from .schemas import QuestionResponse, AnswerCreate
+from .schemas import QuestionResponse, AnswerCreate, FeedbackResponse
 from .db import get_questions, put_questions, get_questions_by_id
 
-client = genai.Client()
+client = genai.Client().aio
 
 MODEL = "gemini-2.5-flash"
 
@@ -99,13 +99,16 @@ async def extract_question_from_file(
 
     """
 
-    response = await asyncio.to_thread(
-        client.models.generate_content,
+    response = await client.models.generate_content(
         model=MODEL,
         contents=[
             genai.types.Part.from_text(text=EXTRACT_QUESTIONS_PROMPT),
             genai.types.Part.from_bytes(data=file, mime_type=mime_type),
         ],
+        config=genai.types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=QuestionResponse,  # TODO: Add a separate model
+        ),
     )
     question = QuestionResponse.model_validate(
         {**response.model_dump(), "aiGen": False}
@@ -155,23 +158,17 @@ async def generate_hint(questionId: str, previousHints: list[str] = []) -> str:
     )
 
     # Call the AI model
-    response = await asyncio.to_thread(
-        client.models.generate_content,
+    response = await client.models.generate_content(
         model=MODEL,
         contents=[genai.types.Part.from_text(text=prompt)],
-        config={"response_mime_type": "application/json"},
+        config={
+            "response_mime_type": "application/json",
+            "response_schema": "string",
+        },
     )
-
-    if not hasattr(response, "text") or response.text is None:
-        raise RuntimeError("AI response is empty")
-
-    try:
-        hint_data = json.loads(response.text)
-        if "hint" not in hint_data:
-            raise ValueError("Response missing 'hint' field")
-        return hint_data["hint"]
-    except json.JSONDecodeError as e:
-        raise RuntimeError(f"Failed to parse AI response as JSON: {e}")
+    if response.text is None:
+        raise ValueError("AI response is empty")
+    return response.text
 
 
 async def check_answer(questionId: str, userAnswer: AnswerCreate) -> bool:
@@ -181,14 +178,17 @@ async def check_answer(questionId: str, userAnswer: AnswerCreate) -> bool:
     TODO: Make multiple levels of correctness
     """
     question = get_questions_by_id([questionId])[0]
-    response = await asyncio.to_thread(
-        client.models.generate_content,
+    response = await client.models.generate_content(
         model=MODEL,
         contents=[
             genai.types.Part.from_text(
                 text=f"Check if the answer '{userAnswer}' is correct for the question '{question.question}'. Answer with 'true' or 'false'."
             )
         ],
+        config=genai.types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema="true|false",
+        ),
     )
     if response.text is None:
         raise RuntimeError("AI response is empty")
@@ -198,7 +198,7 @@ async def check_answer(questionId: str, userAnswer: AnswerCreate) -> bool:
 
 async def generate_feedback(
     questionId: str, userAnswer: AnswerCreate
-) -> dict[str, Any]:
+) -> FeedbackResponse:
     """
     Generates feedback for the given question and answer.
     Returns a dictionary with the feedback data.
@@ -213,24 +213,12 @@ async def generate_feedback(
             question.answer if hasattr(question, "answer") else str(question)
         ),
     )
-    response = await asyncio.to_thread(
-        client.models.generate_content,
+    response = await client.models.generate_content(
         model=MODEL,
         contents=genai.types.Part.from_text(text=prompt),
-        config={"response_mime_type": "application/json"},
+        config={
+            "response_mime_type": "application/json",
+            "response_schema": FeedbackResponse,
+        },
     )
-    if not hasattr(response, "text") or response.text is None:
-        raise RuntimeError("AI response is empty")
-    try:
-        feedback_data: dict[str, Any] = json.loads(response.text)
-        required_fields = [
-            "comparison_result",
-            "justification",
-            "consistent_statements",
-            "inconsistent_statements",
-        ]
-        if not all(field in feedback_data for field in required_fields):
-            raise ValueError("Response missing required fields")
-        return feedback_data  # Return the parsed dictionary
-    except json.JSONDecodeError as e:
-        raise RuntimeError(f"Failed to parse AI response as JSON: {e}")
+    return FeedbackResponse.model_validate(response.model_dump())

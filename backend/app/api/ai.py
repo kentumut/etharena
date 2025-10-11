@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from .. import ai
-from ..schemas import AnswerResponse, QuestionResponse, AnswerCreate
+from ..schemas import AnswerResponse, QuestionResponse, AnswerCreate, FeedbackResponse
 from ..schemas.answer import AnswerType
 
 router = APIRouter(prefix="/question", tags=["question"])
@@ -12,7 +12,6 @@ router = APIRouter(prefix="/question", tags=["question"])
 
 @router.post("/generate", response_model=list[QuestionResponse])
 async def generate_question(file: UploadFile) -> list[QuestionResponse]:
-
     if file.content_type not in ["application/pdf", "image/png", "image/jpeg"]:
         raise HTTPException(status_code=400, detail="Unsupported file type")
 
@@ -65,7 +64,7 @@ async def check_answer(request: CheckRequest):
 FeedbackRequest = CheckRequest
 
 
-@router.post("/feedback", response_model=dict[str, Any])
+@router.post("/feedback", response_model=FeedbackResponse)
 async def generate_feedback(request: FeedbackRequest):
     try:
         return await ai.generate_feedback(str(request.questionId), request.userAnswer)
