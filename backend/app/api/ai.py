@@ -16,8 +16,8 @@ async def generate_question(file: UploadFile) -> list[QuestionResponse]:
         raise HTTPException(status_code=400, detail="Unsupported file type")
 
     content = await file.read()
-    questions = await ai.extract_questions_from_file(
-        content, mime_type=file.content_type
+    questions = await ai.extract_question_from_file(
+        content, mime_type="application/pdf"
     )
 
     # If ai.extract_questions_from_file returns a list of QuestionResponse, return it directly

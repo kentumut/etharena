@@ -3,7 +3,9 @@ import json
 
 from google import genai
 
+from .embedding import embed_strings
 from .schemas import AnswerResponse, QuestionResponse
+from .db import get_questions, put_questions
 
 client = genai.Client()
 
@@ -65,7 +67,29 @@ ANSWER_PROMPT = ""
 # We probably need a separate file for prompts
 
 
-async def extract_questions_from_file(
+async def embed_and_put_database(questions: list[QuestionResponse]):
+    embeddings = embed_strings([q.question for q in questions])
+    put_questions(questions=questions, embeddings=embeddings)
+
+
+async def search_questions_by_text(
+    query: str, top_k: int = 5
+) -> list[QuestionResponse]:
+    """
+    Searches for similar questions in the database based on the provided text query.
+
+    Args:
+        query (str): The text query to search for similar questions.
+        top_k (int): The number of top similar questions to retrieve.
+
+    Returns:
+        list[QuestionResponse]: A list of similar questions from the database.
+    """
+    embedding = embed_strings([query])[0]
+    return await asyncio.to_thread(get_questions, query=embedding, limit=top_k)
+
+
+async def extract_question_from_file(
     file: bytes, mime_type: str
 ) -> list[QuestionResponse]:
     """
@@ -83,31 +107,11 @@ async def extract_questions_from_file(
             genai.types.Part.from_bytes(data=file, mime_type=mime_type),
         ],
     )
-    # If the response is a list of strings, wrap each string as a dict with required fields
-    items = response.model_dump()
-    question_responses = []
-    for item in items:
-        if isinstance(item, str):
-            question_responses.append(
-                QuestionResponse.model_validate(
-                    {
-                        "question": item,
-                        "aiGen": False,
-                        "answerType": 3,  # AnswerType.OPENENDED
-                        "answerOptions": None,
-                        "answer": None,
-                    }
-                )
-            )
-        elif isinstance(item, dict):
-            question_responses.append(
-                QuestionResponse.model_validate({**item, "aiGen": False})
-            )
-        else:
-            raise ValueError(
-                "Unexpected item type in extract_questions_from_file response"
-            )
-    return question_responses
+    question = QuestionResponse.model_validate(
+        {**response.model_dump(), "aiGen": False}
+    )
+    asyncio.create_task(embed_and_put_database([question]))
+    return [question]
 
 
 async def get_or_generate_similar_questions(
@@ -116,7 +120,11 @@ async def get_or_generate_similar_questions(
     """
     Retrieves similar questions from the database. If none are good enough, generate new ones using AI from not so good ones.
     """
-    raise NotImplementedError
+    embeddings = embed_strings([q.question for q in questions])
+    question_lists = await asyncio.gather(
+        *[asyncio.to_thread(get_questions, query=embedding) for embedding in embeddings]
+    )
+    return list({q.id: q for qs in question_lists for q in qs}.values())
 
 
 async def generate_hint(
@@ -199,17 +207,17 @@ async def generate_feedback(
     """
     prompt = FEEDBACK_PROMPT.format(
         question=question.question,
-        user_answer=userAnswer.answer
-        if hasattr(userAnswer, "answer")
-        else str(userAnswer),
-        provided_answer=question.answer
-        if hasattr(question, "answer")
-        else str(question),
+        user_answer=(
+            userAnswer.answer if hasattr(userAnswer, "answer") else str(userAnswer)
+        ),
+        provided_answer=(
+            question.answer if hasattr(question, "answer") else str(question)
+        ),
     )
     response = await asyncio.to_thread(
         client.models.generate_content,
         model=MODEL,
-        contents=[genai.types.Part.from_text(text=prompt)],
+        contents=genai.types.Part.from_text(text=prompt),
         config={"response_mime_type": "application/json"},
     )
     if not hasattr(response, "text") or response.text is None:
