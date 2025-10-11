@@ -10,6 +10,10 @@ class AnswerType(IntEnum):
     MULTIPLECHOICE = 4
 
 
+class AnswerCreate(BaseModel):
+    value: str = Field(..., description="JSON Answer?")
+
+
 class AnswerResponse(BaseModel):
     id: UUID  # UUID7?
-    answer: str = Field(..., description="Answer in Markdown format")
+    value: str = Field(..., description="JSON Answer?")

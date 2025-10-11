@@ -1,10 +1,11 @@
 import asyncio
 import json
+from typing import Any
 
 from google import genai
 
 from .embedding import embed_strings
-from .schemas import AnswerResponse, QuestionResponse
+from .schemas import QuestionResponse, AnswerCreate
 from .db import get_questions, put_questions, get_questions_by_id
 
 client = genai.Client()
@@ -63,7 +64,6 @@ Return JSON format as follows:
     "inconsistent_statements": "List or description of inconsistent statements"
 }}
 ```"""
-ANSWER_PROMPT = ""
 # We probably need a separate file for prompts
 
 
@@ -138,7 +138,7 @@ async def generate_hint(questionId: str, previousHints: list[str] = []) -> str:
     # Get the correct answer
     correct_answer = "Not provided"
     if question.answer is not None:
-        correct_answer = question.answer.answer
+        correct_answer = question.answer.value
 
     # Format previous hints
     hints_text = (
@@ -174,12 +174,13 @@ async def generate_hint(questionId: str, previousHints: list[str] = []) -> str:
         raise RuntimeError(f"Failed to parse AI response as JSON: {e}")
 
 
-async def check_answer(question: QuestionResponse, userAnswer: AnswerResponse) -> bool:
+async def check_answer(questionId: str, userAnswer: AnswerCreate) -> bool:
     """
     Checks if the given answer is correct for the provided question.
 
     TODO: Make multiple levels of correctness
     """
+    question = get_questions_by_id([questionId])[0]
     response = await asyncio.to_thread(
         client.models.generate_content,
         model=MODEL,
@@ -195,20 +196,18 @@ async def check_answer(question: QuestionResponse, userAnswer: AnswerResponse) -
     return response.text.lower() == "true"  # TODO: Rework
 
 
-from typing import Any, Dict
-
-
 async def generate_feedback(
-    question: QuestionResponse, userAnswer: AnswerResponse
-) -> Dict[str, Any]:
+    questionId: str, userAnswer: AnswerCreate
+) -> dict[str, Any]:
     """
     Generates feedback for the given question and answer.
     Returns a dictionary with the feedback data.
     """
+    question = get_questions_by_id([questionId])[0]
     prompt = FEEDBACK_PROMPT.format(
         question=question.question,
         user_answer=(
-            userAnswer.answer if hasattr(userAnswer, "answer") else str(userAnswer)
+            userAnswer.value if hasattr(userAnswer, "value") else str(userAnswer)
         ),
         provided_answer=(
             question.answer if hasattr(question, "answer") else str(question)
@@ -223,7 +222,7 @@ async def generate_feedback(
     if not hasattr(response, "text") or response.text is None:
         raise RuntimeError("AI response is empty")
     try:
-        feedback_data: Dict[str, Any] = json.loads(response.text)
+        feedback_data: dict[str, Any] = json.loads(response.text)
         required_fields = [
             "comparison_result",
             "justification",
@@ -235,12 +234,3 @@ async def generate_feedback(
         return feedback_data  # Return the parsed dictionary
     except json.JSONDecodeError as e:
         raise RuntimeError(f"Failed to parse AI response as JSON: {e}")
-
-
-async def get_or_generate_answer(question: QuestionResponse) -> AnswerResponse:
-    """
-    Gets an answer from the field for the given question if provided in question itself; else generates.
-    """
-    if question.answer is not None:
-        return question.answer
-    raise NotImplementedError
