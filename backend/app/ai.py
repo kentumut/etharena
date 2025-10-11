@@ -5,7 +5,7 @@ from typing import Any
 from google import genai
 
 from .embedding import embed_strings
-from .schemas import QuestionResponse, AnswerCreate
+from .schemas import QuestionResponse, AnswerCreate, HintResponse
 from .db import get_questions, put_questions, get_questions_by_id
 
 client = genai.Client()
@@ -127,7 +127,7 @@ async def get_or_generate_similar_questions(
     return list({q.id: q for qs in question_lists for q in qs}.values())
 
 
-async def generate_hint(questionId: str, previousHints: list[str] = []) -> str:
+async def generate_hint(questionId: str, previousHints: list[str] = []) -> HintResponse:
     """
     Generates hints for the given question and answer.
 
@@ -167,11 +167,13 @@ async def generate_hint(questionId: str, previousHints: list[str] = []) -> str:
 
     try:
         hint_data = json.loads(response.text)
-        if "hint" not in hint_data:
-            raise ValueError("Response missing 'hint' field")
-        return hint_data["hint"]
+        # Validate and enforce the schema using Pydantic
+        validated_hint = HintResponse(**hint_data)
+        return validated_hint
     except json.JSONDecodeError as e:
         raise RuntimeError(f"Failed to parse AI response as JSON: {e}")
+    except Exception as e:
+        raise RuntimeError(f"Invalid hint response format: {e}")
 
 
 async def check_answer(questionId: str, userAnswer: AnswerCreate) -> bool:
