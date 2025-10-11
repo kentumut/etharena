@@ -57,6 +57,14 @@ def _ensure_embedding_session(model_id: str | None = None) -> None:
     model_path = hf_hub_download(target_model, subfolder="onnx", filename="model.onnx")
     hf_hub_download(target_model, subfolder="onnx", filename="model.onnx_data")
 
+    sess_options = ort.SessionOptions()
+    try:
+        sess_options.add_session_config_entry("gpu_mem_limit", str(40 * 1024 * 1024 * 1024))
+    except AttributeError:
+        pass
+    sess_options.enable_mem_pattern = False
+    sess_options.enable_mem_reuse = False
+
     providers: List[str] = []
     try:
         available = set(ort.get_available_providers())
@@ -69,9 +77,9 @@ def _ensure_embedding_session(model_id: str | None = None) -> None:
     providers.append("CPUExecutionProvider")
 
     try:
-        session = ort.InferenceSession(model_path, providers=providers)
+        session = ort.InferenceSession(model_path, sess_options=sess_options, providers=providers)
     except Exception:
-        session = ort.InferenceSession(model_path)
+        session = ort.InferenceSession(model_path, sess_options=sess_options)
 
     tokenizer = AutoTokenizer.from_pretrained(target_model)
 
