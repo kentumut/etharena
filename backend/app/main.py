@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 
 from .api import routers
+from .config import app_settings
 from .db import initialize as initialize_db, close as close_db
 
 
@@ -14,12 +15,15 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Synthetic Tutor", description="API for Synthetic Tutor", lifespan=lifespan
+    title="Synthetic Tutor",
+    description="API for Synthetic Tutor",
+    lifespan=lifespan,
+    docs_url=None if app_settings.production else "/docs",
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=[app_settings.frontendUrl],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
