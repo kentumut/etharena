@@ -1,5 +1,6 @@
-const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL
 const IS_TEST = process.env.NEXT_PUBLIC_ENV === "test"
+import { apiClient } from "@/lib/fetching"
+
 
 export interface QuestionAnswer {
   id: string
@@ -77,10 +78,6 @@ export async function generateQuestion({ source, filename }: GenerateQuestionReq
     return mockQuestions[3]
   }
 
-  if (!BASE_URL) {
-    throw new Error("API base URL is not configured")
-  }
-
   const fileToSend = source instanceof File
     ? source
     : new File([source], filename ?? "selection.png", { type: source.type || "image/png" })
@@ -88,14 +85,8 @@ export async function generateQuestion({ source, filename }: GenerateQuestionReq
   const formData = new FormData()
   formData.append("file", fileToSend, fileToSend.name)
 
-  const res = await fetch(`${BASE_URL}/questions/generate`, {
-    method: "POST",
-    body: formData,
-  })
+  return (await apiClient.fetchWithJsonResponse<Question[]>("/question/generate", { body: formData }))[0]
 
-  if (!res.ok) throw new Error("Failed to generate question")
-
-  return (await res.json()) as Question
 }
 
 function normalizeAnswer(value: string | undefined | null): string {
@@ -122,17 +113,20 @@ export async function checkAnswer(params: { questionId: string; userAnswer: stri
   return normalizeAnswer(userAnswer).length > 0
 }
 
-const mockHints: Record<string, string> = {
+const hints: Record<string, string> = IS_TEST ? {
   [mockQuestions[0].id]: "Average the three class fractions as decimals.",
   [mockQuestions[1].id]: "Simplify 2/4 first before deciding True/False.",
   [mockQuestions[2].id]: "Consider symmetry and evenly spaced numbers.",
-}
+} : {};
+
 
 export async function getHint(params: { questionId: string }): Promise<string> {
   const { questionId } = params
   // Return a canned hint from the mock map or a generic fallback
-  return (
-    mockHints[questionId] ??
-    "Identify the key quantities and restate the problem in your own words."
-  )
+  return apiClient.fetchJson<string>(`/question/hints?questionId=${questionId}`, {
+    method: "POST",
+    body: JSON.stringify(
+      hints[questionId] || []
+    ),
+  })
 }
