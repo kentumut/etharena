@@ -27,9 +27,9 @@ async def generate_hints(question: QuestionResponse):
 
 class CheckRequest(BaseModel):
     question: QuestionResponse = Field(
-        details="The question to check the answer for. May include reference answer."
+        description="The question to check the answer for. May include reference answer."
     )
-    userAnswer: AnswerResponse = Field(details="The answer provided by the user")
+    userAnswer: AnswerResponse = Field(description="The answer provided by the user")
 
 
 @router.post("/check")

@@ -113,13 +113,16 @@ async def check_answer(question: QuestionResponse, userAnswer: AnswerResponse) -
     return response.text.lower() == "true"  # TODO: Rework
 
 
+from typing import Any, Dict
+
+
 async def generate_feedback(
     question: QuestionResponse, userAnswer: AnswerResponse
-) -> str:
+) -> Dict[str, Any]:
     """
     Generates feedback for the given question and answer.
+    Returns a dictionary with the feedback data.
     """
-
     prompt = FEEDBACK_PROMPT.format(
         question=question.question,
         user_answer=userAnswer.answer
@@ -129,19 +132,16 @@ async def generate_feedback(
         if hasattr(question, "answer")
         else str(question),
     )
-
     response = await asyncio.to_thread(
         client.models.generate_content,
         model=MODEL,
         contents=[genai.types.Part.from_text(text=prompt)],
         config={"response_mime_type": "application/json"},
     )
-
-    if response.text is None:
+    if not hasattr(response, "text") or response.text is None:
         raise RuntimeError("AI response is empty")
-
     try:
-        feedback_data = json.loads(response.text)
+        feedback_data: Dict[str, Any] = json.loads(response.text)
         required_fields = [
             "comparison_result",
             "justification",
@@ -149,8 +149,8 @@ async def generate_feedback(
             "inconsistent_statements",
         ]
         if not all(field in feedback_data for field in required_fields):
-            raise ValueError(f"Response missing required fields")
-        return response.text
+            raise ValueError("Response missing required fields")
+        return feedback_data  # Return the parsed dictionary
     except json.JSONDecodeError as e:
         raise RuntimeError(f"Failed to parse AI response as JSON: {e}")
 
