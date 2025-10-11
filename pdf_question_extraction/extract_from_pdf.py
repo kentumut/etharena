@@ -59,15 +59,30 @@ def load_prompt(path: str) -> str:
 
 def wait_for_file_active(file_obj, timeout_sec: int = 300, poll_interval: float = 2.0):
     start = time.time()
+    announced = False
+    dots = 0
     while True:
         file_obj = genai.get_file(file_obj.name)
         state = getattr(file_obj, "state", None)
         if state == "ACTIVE":
+            elapsed = time.time() - start
+            print(f"PDF processing state: ACTIVE (ready) after {elapsed:.1f}s", file=sys.stderr, flush=True)
             return file_obj
         if state == "FAILED":
             raise RuntimeError(f"File processing failed on server: {file_obj.name}")
         if time.time() - start > timeout_sec:
             raise TimeoutError("Timed out waiting for uploaded file to become ACTIVE")
+        if not announced:
+            print("Waiting for server to process PDF (state=ACTIVE)...", file=sys.stderr, flush=True)
+            announced = True
+        # progress heartbeat
+        sys.stderr.write(".")
+        sys.stderr.flush()
+        dots += 1
+        if dots % 50 == 0:
+            # newline every so often to keep logs readable
+            sys.stderr.write(f" {state or 'UNKNOWN'}\n")
+            sys.stderr.flush()
         time.sleep(poll_interval)
 
 
@@ -125,11 +140,22 @@ def main(argv: list[str]) -> int:
         return 2
 
     # Configure SDK
+    print(f"Using model: {args.model}", file=sys.stderr)
+    print(f"Prompt file: {PROMPT_FILE}", file=sys.stderr)
+    try:
+        in_size = os.path.getsize(in_path)
+        print(f"Input PDF: {in_path} ({in_size} bytes)", file=sys.stderr)
+    except Exception:
+        print(f"Input PDF: {in_path}", file=sys.stderr)
+    print("Configuring Gemini SDK...", file=sys.stderr)
     genai.configure(api_key=api_key)
+    print("SDK configured.", file=sys.stderr)
 
     # Upload PDF
     try:
+        print("Uploading PDF to Gemini...", file=sys.stderr)
         uploaded = genai.upload_file(path=in_path)
+        print(f"Uploaded. Server file name: {uploaded.name}", file=sys.stderr)
         uploaded = wait_for_file_active(uploaded)
     except Exception as e:
         print(f"Error uploading/processing PDF with Gemini: {e}", file=sys.stderr)
@@ -157,16 +183,41 @@ def main(argv: list[str]) -> int:
             "Parse the attached PDF according to the system instructions. Output only the JSON object.",
             uploaded,
         ]
-        resp = model.generate_content(user_content, request_options={"timeout": args.timeout})
+        print(f"Requesting generation (timeout={args.timeout}s). Streaming response...", file=sys.stderr)
+        text_chunks = []
+        try:
+            stream = model.generate_content(user_content, request_options={"timeout": args.timeout}, stream=True)
+            received = 0
+            for event in stream:
+                part = getattr(event, "text", None)
+                if part:
+                    text_chunks.append(part)
+                    received += len(part)
+                    # heartbeat per chunk
+                    sys.stderr.write(".")
+                    sys.stderr.flush()
+            # ensure completion
+            try:
+                stream.resolve()
+            except Exception:
+                pass
+            sys.stderr.write("\n")
+            text = "".join(text_chunks)
+        except TypeError:
+            # Older SDK may not support stream kwarg; fall back to non-streaming
+            print("Streaming not supported by this SDK version; falling back to non-streaming.", file=sys.stderr)
+            print("Waiting for model response...", file=sys.stderr)
+            resp = model.generate_content(user_content, request_options={"timeout": args.timeout})
+            text = to_json_text(resp)
     except Exception as e:
         print(f"Error generating content: {e}", file=sys.stderr)
         return 1
 
     # Extract text and ensure it's valid JSON
-    text = to_json_text(resp)
     if not text:
         print("Error: Empty response from the model.", file=sys.stderr)
         return 1
+    print(f"Received {len(text)} characters from model.", file=sys.stderr)
 
     # Some SDKs may still wrap code fences; strip them if present
     stripped = text.strip()
