@@ -1,0 +1,17 @@
+services:
+  backend:
+    image: $DOCKER_BACKEND_IMAGE
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: prod
+
+  frontend:
+    image: $DOCKER_FRONTEND_IMAGE
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: prod
+      args:
+        BUILD_TARGET: production
+        NEXT_PUBLIC_BACKEND_URL: ${BACKEND_URL}

@@ -26,7 +26,6 @@ go.work
 
 ### VisualStudioCode ###
 .vscode/*
-!.vscode/settings.json
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
@@ -137,3 +136,11 @@ fabric.properties
 !.idea/runConfigurations
 
 # End of https://www.toptal.com/developers/gitignore/api/pycharm+all
+
+# Environment files
+.env
+.env.prod
+
+# Ignore all Python __pycache__ directories
+__pycache__/
+**/__pycache__/
