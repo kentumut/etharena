@@ -22,7 +22,6 @@ import {
   checkAnswer,
   getHint,
 } from "@/lib/services/questionsService";
-import { TeamBanner } from "@/components/team-banner";
 
 GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
@@ -1242,9 +1241,6 @@ export default function EthArenaPage() {
             </div>
           )}
         </div>
-      </div>
-      <div className="pointer-events-none fixed inset-x-0 bottom-6 z-20 flex justify-center px-4">
-        <TeamBanner className="pointer-events-auto w-full max-w-6xl" />
       </div>
     </div>
   );
