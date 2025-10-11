@@ -1,4 +1,5 @@
 import asyncio
+import json
 
 from google import genai
 
@@ -12,7 +13,37 @@ MODEL = "gemini-2.5-flash"
 EXTRACT_QUESTIONS_PROMPT = ""
 HINT_PROMPT = ""
 CHECK_PROMPT = ""
-FEEDBACK_PROMPT = ""
+FEEDBACK_PROMPT = """You are an assistant tasked with comparing and assessing two answers for open-ended questions. Your task is to compare a user answer with a provided answer (both containing lists of statements) and determine the level of correctness. Use the following criteria for your assessment:
+
+Completely Correct: All statements in the user answer are consistent with the provided answer, with no contradictions. Statements rephrased differently but conveying the same meaning are considered consistent.
+
+More Correct than Incorrect: The majority of statements in the user answer are consistent with the provided answer, with only minor contradictions present.
+
+Equally Correct and Incorrect: The user answer contains a balanced mix (approximately equal) of consistent and inconsistent statements compared to the provided answer.
+
+More Incorrect than Correct: The majority of statements in the user answer are inconsistent with the provided answer, with only minor consistent statements present.
+
+Completely Incorrect: All statements in the user answer are inconsistent with the provided answer, with no consistent statements.
+
+Compare the following two answers and assess their consistency:
+
+Question: {question}
+
+User Answer: {user_answer}
+
+Provided Answer: {provided_answer}
+
+Analyze the statements in both answers and determine which comparison result best fits based on the criteria provided.
+
+Return JSON format as follows:
+```json
+{{
+    "comparison_result": "Completely Correct/More Correct than Incorrect/Equally Correct and Incorrect/More Incorrect than Correct/Completely Incorrect",
+    "justification": "Brief explanation of why this comparison result was chosen, highlighting key consistent and inconsistent statements.",
+    "consistent_statements": "List or description of consistent statements",
+    "inconsistent_statements": "List or description of inconsistent statements"
+}}
+```"""
 ANSWER_PROMPT = ""
 # We probably need a separate file for prompts
 
@@ -88,7 +119,40 @@ async def generate_feedback(
     """
     Generates feedback for the given question and answer.
     """
-    raise NotImplementedError
+
+    prompt = FEEDBACK_PROMPT.format(
+        question=question.question,
+        user_answer=userAnswer.answer
+        if hasattr(userAnswer, "answer")
+        else str(userAnswer),
+        provided_answer=question.answer
+        if hasattr(question, "answer")
+        else str(question),
+    )
+
+    response = await asyncio.to_thread(
+        client.models.generate_content,
+        model=MODEL,
+        contents=[genai.types.Part.from_text(text=prompt)],
+        config={"response_mime_type": "application/json"},
+    )
+
+    if response.text is None:
+        raise RuntimeError("AI response is empty")
+
+    try:
+        feedback_data = json.loads(response.text)
+        required_fields = [
+            "comparison_result",
+            "justification",
+            "consistent_statements",
+            "inconsistent_statements",
+        ]
+        if not all(field in feedback_data for field in required_fields):
+            raise ValueError(f"Response missing required fields")
+        return response.text
+    except json.JSONDecodeError as e:
+        raise RuntimeError(f"Failed to parse AI response as JSON: {e}")
 
 
 async def get_or_generate_answer(question: QuestionResponse) -> AnswerResponse:
