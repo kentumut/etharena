@@ -40,7 +40,7 @@ export function TeamBanner({
           {marqueeItems.map((member, index) => (
             <div key={`${member}-${index}`} className="flex items-center gap-3 pr-6">
               <div
-                className="h-9 w-9 rounded-md"
+                className="h-5 w-5 rounded-md"
                 style={{
                   backgroundColor: "#dc2626", // tailwind red-600
                   WebkitMaskImage: `url(${avatarSrc})`,

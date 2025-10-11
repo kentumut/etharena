@@ -92,7 +92,6 @@ export default function Home() {
           >
             <span className="relative z-20">Features</span>
           </a>
-          {/* Pricing link removed */}
           <a
             className="relative px-4 py-2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
             onClick={(e) => {
@@ -110,7 +109,7 @@ export default function Home() {
               }
             }}
           >
-            <span className="relative z-20">Testimonials</span>
+            <span className="relative z-20">Generated Questions</span>
           </a>
           <a
             className="relative px-4 py-2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
@@ -228,8 +227,6 @@ export default function Home() {
       <div id="testimonials">
         <TestimonialsSection />
       </div>
-
-      <NewReleasePromo />
 
       {/* FAQ Section */}
       <div id="faq">

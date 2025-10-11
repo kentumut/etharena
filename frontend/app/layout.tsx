@@ -7,7 +7,7 @@ import "./globals.css"
 export const metadata: Metadata = {
   title: "ETH Arena",
   description: "AI-powered exam prep tool for ETH students",
-  generator: "v0.app",
+  generator: "24.hackathon.ethz.ch",
 }
 
 export default function RootLayout({

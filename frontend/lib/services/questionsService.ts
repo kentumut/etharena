@@ -7,12 +7,19 @@ export interface QuestionAnswer {
   value: string;
 }
 
+export enum AnswerType {
+  NUMERIC = "numeric",
+  TRUEFALSE = "truefalse",
+  OPENENDED = "openended",
+  MULTIPLECHOICE = "multiplechoice",
+}
+
 export interface Question {
   id: string;
   question: string;
   aiGen: boolean;
-  answerType: string;
   answerOptions?: string[];
+  answerType: AnswerType;
   answer: QuestionAnswer;
   authorID: string;
 }
@@ -23,7 +30,7 @@ const mockQuestions = [
     question:
       "Compute the class averages below:\n\nClass1: $\\frac{1}{1+12+7}=\\frac{5}{100}$  \r\nClass2: $\\frac{42}{10+8+42}=\\frac{42}{60}$  \r\nClass3: $\\frac{3}{16+1+3}=\\frac{15}{100}$  \r\nAverage: $\\frac{90}{100}/3 = \\underline{\\underline{0.3}}$",
     aiGen: true,
-    answerType: 1,
+    answerType: AnswerType.NUMERIC,
     answer: {
       id: "018f8e82-9d6c-7c3a-b4a4-187d5d25c112",
       value: "0.3", // Changed from "answer" to "value"
@@ -35,7 +42,7 @@ const mockQuestions = [
     question:
       "The expression $\\frac{2}{4}$ is equal to $0.5$. **True or False?**",
     aiGen: false,
-    answerType: 2,
+    answerType: AnswerType.TRUEFALSE,
     answer: {
       id: "018f8e82-9d6c-7c3a-b4a4-187d5d25c114",
       value: "True", // Changed from "answer" to "value"
@@ -47,7 +54,7 @@ const mockQuestions = [
     question:
       "Explain why the average value of the dataset $[1, 2, 3, 4, 5]$ is equal to the middle value.",
     aiGen: true,
-    answerType: 3,
+    answerType: AnswerType.OPENENDED,
     answer: {
       id: "018f8e82-9d6c-7c3a-b4a4-187d5d25c116",
       // Changed from "answer" to "value"
@@ -61,7 +68,7 @@ const mockQuestions = [
     question:
       "Which of the following is the middle value of the dataset $[1, 2, 3, 4, 5]$?",
     aiGen: true,
-    answerType: 4, // multiple choice
+    answerType: AnswerType.MULTIPLECHOICE,
     answer: {
       id: "018f8e82-9d6c-7c3a-b4a4-187d5d25c116",
       value: "3", // Changed from "answer" to "value"
@@ -97,8 +104,13 @@ export async function generateQuestion({
     source instanceof File
       ? source
       : new File([source], filename ?? "selection.png", {
+<<<<<<< HEAD
           type: (source as Blob).type || "image/png",
         });
+=======
+        type: source.type || "image/png",
+      });
+>>>>>>> 3ac67ab429a4bc2fa54aee42780c0159c3d2c4ae
 
   console.log("File to send :", fileToSend.size);
   console.log("File to send type :", fileToSend.type);
@@ -132,10 +144,10 @@ function normalizeAnswer(value: string | undefined | null): string {
 
 const hints: Record<string, string> = IS_TEST
   ? {
-      [mockQuestions[0].id]: "Average the three class fractions as decimals.",
-      [mockQuestions[1].id]: "Simplify 2/4 first before deciding True/False.",
-      [mockQuestions[2].id]: "Consider symmetry and evenly spaced numbers.",
-    }
+    [mockQuestions[0].id]: "Average the three class fractions as decimals.",
+    [mockQuestions[1].id]: "Simplify 2/4 first before deciding True/False.",
+    [mockQuestions[2].id]: "Consider symmetry and evenly spaced numbers.",
+  }
   : {};
 
 export async function getHint(params: { questionId: string }): Promise<string> {
