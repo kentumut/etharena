@@ -42,10 +42,10 @@ type RenderedPage = {
 type PageSelection = SelectionRect & { page: number };
 
 enum AnswerType {
-  NUMERIC = 1,
-  TRUEFALSE = 2,
-  OPENENDED = 3,
-  MULTIPLECHOICE = 4,
+  NUMERIC = "numeric",
+  TRUEFALSE = "truefalse",
+  OPENENDED = "openended",
+  MULTIPLECHOICE = "multiplechoice",
 }
 
 export default function EthArenaPage() {
@@ -76,23 +76,17 @@ export default function EthArenaPage() {
   const [multiChoiceSelections, setMultiChoiceSelections] = useState<number[]>(
     [],
   );
-  const [debugChoiceCount, setDebugChoiceCount] = useState(4);
   const [userName, setUserName] = useState<string>("some strange person");
   const editor = useEditor({
     extensions: [StarterKit],
     content: "<p>Write your answer here.</p>",
     immediatelyRender: false,
   });
-  const currentAnswerType =
-    questionData?.answerType ?? AnswerType.OPENENDED;
-  const multiChoiceOptions = useMemo(
-    () =>
-      Array.from(
-        { length: Math.max(1, Number.isFinite(debugChoiceCount) ? debugChoiceCount : 1) },
-        (_, index) => index,
-      ),
-    [debugChoiceCount],
-  );
+  const currentAnswerType = questionData?.answerType ?? AnswerType.OPENENDED;
+  const multiChoiceOptions = useMemo(() => {
+    if (!questionData?.answerOptions) return [];
+    return questionData.answerOptions;
+  }, [questionData?.answerOptions]);
 
   const renderScale = 1.5;
 
@@ -485,23 +479,40 @@ export default function EthArenaPage() {
       case AnswerType.MULTIPLECHOICE: {
         if (multiChoiceSelections.length === 0) return "";
         const sorted = [...multiChoiceSelections].sort((a, b) => a - b);
-        return sorted.map((index) => `choice-${index + 1}`).join(", ");
+        return sorted.map((index) => multiChoiceOptions[index]).join(", ");
       }
       case AnswerType.OPENENDED:
       default:
         return editor?.getText().trim() ?? "";
     }
-  }, [currentAnswerType, editor, multiChoiceSelections, numericAnswer, trueFalseAnswer]);
+  }, [
+    currentAnswerType,
+    editor,
+    multiChoiceSelections,
+    numericAnswer,
+    trueFalseAnswer,
+  ]);
+
+  const isAnswerReady = useMemo(() => {
+    if (!questionData) return false;
+    const userAnswer = getUserAnswer();
+    return userAnswer.trim().length > 0;
+  }, [questionData, getUserAnswer]);
 
   const handleCheckAnswer = useCallback(async () => {
     if (!questionData) return;
     const userAnswer = getUserAnswer();
     try {
+      console.log(
+        "Checking answer with expected answer:",
+        questionData.answer?.value,
+      );
       setIsCheckingAnswer(true);
       const result = await checkAnswer({
         questionId: questionData.id,
         userAnswer,
-        expectedAnswer: questionData.answer?.answer,
+        expectedAnswer: questionData.answer?.value,
+        answerType: questionData.answerType,
       });
       setIsAnswerCorrect(result);
       setShowSolution(false);
@@ -535,18 +546,6 @@ export default function EthArenaPage() {
         }
         return prev.filter((item) => item !== index);
       });
-      resetAnswerFeedback();
-    },
-    [resetAnswerFeedback],
-  );
-
-  const handleDebugCountChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
-      const parsed = Number(event.target.value);
-      const sanitized = Number.isNaN(parsed)
-        ? 1
-        : Math.max(1, Math.min(parsed, 10));
-      setDebugChoiceCount(sanitized);
       resetAnswerFeedback();
     },
     [resetAnswerFeedback],
@@ -586,7 +585,10 @@ export default function EthArenaPage() {
   useEffect(() => {
     const fetchUserName = async () => {
       try {
-        const user = await apiClient.fetchJson<{ id: string; name: string } | null>("/auth/me");
+        const user = await apiClient.fetchJson<{
+          id: string;
+          name: string;
+        } | null>("/auth/me");
         setUserName(user?.name || "Guest");
       } catch {
         setUserName("Guest");
@@ -610,22 +612,18 @@ export default function EthArenaPage() {
     setIsCheckingAnswer(false);
     resetAnswerFeedback();
     setHintText(null);
-    if (editor) {
-      editor.commands.setContent("<p>Write your answer here.</p>");
-    }
   }, [editor, questionData?.id, resetAnswerFeedback]);
 
   useEffect(() => {
     setMultiChoiceSelections((prev) => {
-      const filtered = prev.filter(
-        (index) => index < Math.max(1, debugChoiceCount),
-      );
+      const maxIndex = multiChoiceOptions.length;
+      const filtered = prev.filter((index) => index < maxIndex);
       if (filtered.length !== prev.length) {
         resetAnswerFeedback();
       }
       return filtered;
     });
-  }, [debugChoiceCount, resetAnswerFeedback]);
+  }, [multiChoiceOptions.length, resetAnswerFeedback]);
 
   const pageSpacing = 32;
   const contentWidth = useMemo(() => {
@@ -643,9 +641,6 @@ export default function EthArenaPage() {
       0,
     );
   }, [renderedPages]);
-
-  const userAnswerValue = questionData ? getUserAnswer() : "";
-  const isAnswerReady = userAnswerValue.trim().length > 0;
 
   const renderAnswerInput = () => {
     if (!questionData) {
@@ -680,72 +675,61 @@ export default function EthArenaPage() {
             </p>
           </div>
         );
-      case AnswerType.TRUEFALSE:
+      case AnswerType.TRUEFALSE: {
+        const boolOptions = questionData?.answerOptions || ["True", "False"];
         return (
           <div className="flex flex-col gap-3">
             <p className="text-[10px] uppercase tracking-[0.3em] text-neutral-400">
               True or False
             </p>
             <div className="flex flex-wrap gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => handleTrueFalseSelect("True")}
-                className={cn(
-                  "flex-1 min-w-[120px] border-neutral-700 bg-neutral-900 text-neutral-100 hover:border-green-500/60 hover:bg-neutral-800",
-                  trueFalseAnswer === "True"
-                    ? "border-green-500/80 bg-green-500/10 text-green-200"
-                    : "",
-                )}
-              >
-                True
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => handleTrueFalseSelect("False")}
-                className={cn(
-                  "flex-1 min-w-[120px] border-neutral-700 bg-neutral-900 text-neutral-100 hover:border-red-500/60 hover:bg-neutral-800",
-                  trueFalseAnswer === "False"
-                    ? "border-red-500/80 bg-red-500/10 text-red-200"
-                    : "",
-                )}
-              >
-                False
-              </Button>
+              {boolOptions.map((option) => (
+                <Button
+                  key={option}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    handleTrueFalseSelect(option as "True" | "False")
+                  }
+                  className={cn(
+                    "flex-1 min-w-[120px] border-neutral-700 bg-neutral-900 text-neutral-100 hover:border-green-500/60 hover:bg-neutral-800",
+                    trueFalseAnswer === option ? "border-blue-700" : "",
+                    trueFalseAnswer === option
+                      ? option.toLowerCase() === "true"
+                        ? "bg-green-500/10 text-green-200"
+                        : "bg-red-500/10 text-red-200"
+                      : "",
+                  )}
+                  style={
+                    trueFalseAnswer === option
+                      ? { borderWidth: "2px", borderColor: "#fff" }
+                      : undefined
+                  }
+                >
+                  {option}
+                </Button>
+              ))}
             </div>
             <p className="text-xs text-neutral-500">
               Tap an option again to clear your choice.
             </p>
           </div>
         );
-      case AnswerType.MULTIPLECHOICE:
+      }
+      case AnswerType.MULTIPLECHOICE: {
+        if (!multiChoiceOptions || multiChoiceOptions.length === 0) {
+          return (
+            <p className="text-sm text-neutral-500">
+              No options available for this question.
+            </p>
+          );
+        }
+
         return (
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
-              <Label
-                htmlFor="debug-choice-count"
-                className="text-[10px] uppercase tracking-[0.3em] text-red-300"
-              >
-                Debug: number of choices
-              </Label>
-              <Input
-                id="debug-choice-count"
-                type="number"
-                min={1}
-                max={10}
-                value={debugChoiceCount}
-                onChange={handleDebugCountChange}
-                className="max-w-[120px] bg-neutral-900/60 text-sm text-neutral-100"
-              />
-              <p className="text-[10px] uppercase tracking-[0.3em] text-neutral-500">
-                Adjust ticks displayed for testing.
-              </p>
-            </div>
-            <div className="flex flex-col gap-2">
-              {multiChoiceOptions.map((optionIndex) => {
+              {multiChoiceOptions.map((option, optionIndex) => {
                 const checkboxId = `multi-choice-${optionIndex}`;
                 const isChecked = multiChoiceSelections.includes(optionIndex);
                 return (
@@ -766,18 +750,16 @@ export default function EthArenaPage() {
                         htmlFor={checkboxId}
                         className="cursor-pointer text-sm text-neutral-200"
                       >
-                        Choice {optionIndex + 1}
+                        {option}
                       </Label>
                     </div>
-                    <span className="text-[11px] uppercase tracking-[0.3em] text-neutral-500">
-                      Tick if applicable
-                    </span>
                   </div>
                 );
               })}
             </div>
           </div>
         );
+      }
       case AnswerType.OPENENDED:
       default:
         if (!editor) {
@@ -808,11 +790,23 @@ export default function EthArenaPage() {
       </video>
       <div className="absolute inset-0 bg-black/70" aria-hidden="true" />
       <div className="relative z-10 mx-auto flex max-w-6xl flex-col gap-12 px-6 pb-16 pt-12 md:px-10 lg:pt-16">
-        <Link href="/" className="fixed top-6 left-6 z-20 flex items-center gap-2">
-          <img src="/eth-arena-logo.png" alt="ETH Arena" className="h-8 w-8 rounded-md object-cover" />
+        <Link
+          href="/"
+          className="fixed top-6 left-6 z-20 flex items-center gap-2"
+        >
+          <img
+            src="/eth-arena-logo.png"
+            alt="ETH Arena"
+            className="h-8 w-8 rounded-md object-cover"
+          />
           <span
             className={`${geist.className} text-red-600 font-black tracking-wider`}
-            style={{ fontSize: '1.25rem', lineHeight: '1.75rem', fontWeight: 900, WebkitTextStroke: '0.6px currentColor' }}
+            style={{
+              fontSize: "1.25rem",
+              lineHeight: "1.75rem",
+              fontWeight: 900,
+              WebkitTextStroke: "0.6px currentColor",
+            }}
           >
             ETH Arena
           </span>
@@ -822,61 +816,76 @@ export default function EthArenaPage() {
         </div>
 
         <div className="flex flex-col items-center gap-3 text-center">
-          {!pdfUploaded && <><h1
-            id="main-title"
-            className="mb-0 mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl transform translate-y-6 sm:translate-y-8 lg:translate-y-10"
-            style={{ textShadow: '0 2px 12px rgba(0,0,0,0.35)' }}
-          >
-            What are we studying together?
-          </h1>
-            <div className="mt-6 md:mt-8 flex w-full justify-center items-center min-h-[35vh] md:min-h-[45vh]">
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => fileInputRef.current?.click()}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    fileInputRef.current?.click();
-                  }
-                }}
-                onDragEnter={handleDragOver}
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                className={cn(
-                  "group relative w-full max-w-2xl h-[30vh] md:h-[38vh] rounded-2xl border-2 border-dashed bg-neutral-900/60 transition",
-                  "hover:bg-neutral-900/80 focus:outline-none focus:ring-2 focus:ring-neutral-500/30",
-                  isDragging
-                    ? "border-neutral-500 animate-pulse"
-                    : "border-neutral-700",
-                )}
+          {!pdfUploaded && (
+            <>
+              <h1
+                id="main-title"
+                className="mb-0 mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl transform translate-y-6 sm:translate-y-8 lg:translate-y-10"
+                style={{ textShadow: "0 2px 12px rgba(0,0,0,0.35)" }}
               >
-                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3">
-                  <Upload
-                    className={cn(
-                      "h-8 w-8 transition text-neutral-400 group-hover:text-red-600",
-                    )}
+                What are we studying together?
+              </h1>
+              <div className="mt-6 md:mt-8 flex w-full justify-center items-center min-h-[35vh] md:min-h-[45vh]">
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => fileInputRef.current?.click()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      fileInputRef.current?.click();
+                    }
+                  }}
+                  onDragEnter={handleDragOver}
+                  onDragOver={handleDragOver}
+                  onDragLeave={handleDragLeave}
+                  onDrop={handleDrop}
+                  className={cn(
+                    "group relative w-full max-w-2xl h-[30vh] md:h-[38vh] rounded-2xl border-2 border-dashed bg-neutral-900/60 transition",
+                    "hover:bg-neutral-900/80 focus:outline-none focus:ring-2 focus:ring-neutral-500/30",
+                    isDragging
+                      ? "border-neutral-500 animate-pulse"
+                      : "border-neutral-700",
+                  )}
+                >
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3">
+                    <Upload
+                      className={cn(
+                        "h-8 w-8 transition text-neutral-400 group-hover:text-red-600",
+                      )}
+                    />
+                    <span
+                      className={`${geist.className} text-xl font-semibold text-neutral-200`}
+                    >
+                      Upload PDF
+                    </span>
+                    <span
+                      className={`${geist.className} text-sm text-neutral-500`}
+                    >
+                      Drag & drop your file here or click to browse
+                    </span>
+                  </div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    onChange={(event) =>
+                      handleFileSelection(event.target.files)
+                    }
+                    className="hidden"
                   />
-                  <span className={`${geist.className} text-xl font-semibold text-neutral-200`}>Upload PDF</span>
-                  <span className={`${geist.className} text-sm text-neutral-500`}>Drag & drop your file here or click to browse</span>
                 </div>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="application/pdf,.pdf"
-                  onChange={(event) => handleFileSelection(event.target.files)}
-                  className="hidden"
-                />
               </div>
-            </div>
-          </>}
+            </>
+          )}
 
           {error && <p className="text-sm text-red-300">{error}</p>}
           {pdfUploaded && !selectionConfirmed && (
             <div className="mt-8 flex w-full flex-col items-center gap-6">
               <div className="flex w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-neutral-800 bg-black/30 shadow-[0_0_25px_rgba(239,68,68,0.2)]">
-                <div className={`${geist.className} flex flex-col gap-3 border-b border-neutral-800/80 bg-black/40 px-5 py-4 text-sm text-neutral-300 md:flex-row md:items-center md:justify-between`}>
+                <div
+                  className={`${geist.className} flex flex-col gap-3 border-b border-neutral-800/80 bg-black/40 px-5 py-4 text-sm text-neutral-300 md:flex-row md:items-center md:justify-between`}
+                >
                   <div className="flex flex-col items-start gap-1 text-left md:flex-row md:items-center md:gap-3">
                     <span className="text-xs uppercase tracking-[0.4em] text-red-400">
                       PDF Workspace
@@ -943,7 +952,9 @@ export default function EthArenaPage() {
                     </Button>
                   </div>
                 </div>
-                <div className={`${geist.className} space-y-3 px-5 pt-4 text-left text-xs text-neutral-400`}>
+                <div
+                  className={`${geist.className} space-y-3 px-5 pt-4 text-left text-xs text-neutral-400`}
+                >
                   <p>
                     Click and drag to highlight any area of the PDF. Click a
                     highlight to delete it.
@@ -1085,7 +1096,9 @@ export default function EthArenaPage() {
                     Reset
                   </Button>
                 </div>
-                <p className={`${geist.className} text-[11px] uppercase tracking-[0.25em] text-neutral-500`}>
+                <p
+                  className={`${geist.className} text-[11px] uppercase tracking-[0.25em] text-neutral-500`}
+                >
                   Click any capture to remove it and return to the PDF with
                   Reset.
                 </p>
@@ -1179,7 +1192,9 @@ export default function EthArenaPage() {
                   </div>
                   {questionData?.question && (
                     <div className="rounded-xl border border-neutral-800 bg-neutral-900/70 p-3 text-left">
-                      <p className={`${geist.className} text-xs uppercase tracking-[0.3em] text-neutral-400`}>
+                      <p
+                        className={`${geist.className} text-xs uppercase tracking-[0.3em] text-neutral-400`}
+                      >
                         Generated Question
                       </p>
                       <LatexRenderer
@@ -1198,8 +1213,16 @@ export default function EthArenaPage() {
                       </div>
                       {hintText && (
                         <div className="mt-2 rounded-lg border border-neutral-800 bg-neutral-900/70 p-2 text-left">
-                          <p className={`${geist.className} text-[10px] uppercase tracking-[0.3em] text-neutral-400`}>Hint</p>
-                          <p className={`${geist.className} mt-1 text-sm text-neutral-100`}>{hintText}</p>
+                          <p
+                            className={`${geist.className} text-[10px] uppercase tracking-[0.3em] text-neutral-400`}
+                          >
+                            Hint
+                          </p>
+                          <p
+                            className={`${geist.className} mt-1 text-sm text-neutral-100`}
+                          >
+                            {hintText}
+                          </p>
                         </div>
                       )}
                       <div className="mt-3 flex items-center gap-3">
@@ -1218,7 +1241,9 @@ export default function EthArenaPage() {
                           onClick={handleToggleSolution}
                           className="border border-red-500/60 bg-red-600/80 text-neutral-50 hover:bg-red-500"
                         >
-                          {showSolution ? "Hide the solution" : "Show me the solution."}
+                          {showSolution
+                            ? "Hide the solution"
+                            : "Show me the solution."}
                         </Button>
                       </div>
                     </div>
@@ -1235,21 +1260,19 @@ export default function EthArenaPage() {
                   )}
                 >
                   {renderAnswerInput()}
-                  {editor ? (
-                    <div
-                      className={`${geist.className} min-h-[320px] text-left text-sm leading-relaxed text-neutral-100 focus:outline-none`}
-                      onClick={() => editor.commands.focus()}
-                    >
-                      <EditorContent editor={editor} />
-                    </div>
-                  ) : (
-                    <p className={`${geist.className} text-sm text-neutral-500`}>Loading editor…</p>
-                  )}
                 </div>
-                {showSolution && questionData?.answer?.answer && (
+                {showSolution && questionData?.answer?.value && (
                   <div className="mt-3 rounded-xl border border-neutral-800 bg-neutral-900/70 p-3 text-left">
-                    <p className={`${geist.className} text-xs uppercase tracking-[0.3em] text-neutral-400`}>Solution</p>
-                    <p className={`${geist.className} mt-2 text-sm text-neutral-100 whitespace-pre-wrap`}>{questionData.answer.answer}</p>
+                    <p
+                      className={`${geist.className} text-xs uppercase tracking-[0.3em] text-neutral-400`}
+                    >
+                      Solution
+                    </p>
+                    <p
+                      className={`${geist.className} mt-2 text-sm text-neutral-100 whitespace-pre-wrap`}
+                    >
+                      {questionData.answer.value}
+                    </p>
                   </div>
                 )}
               </div>

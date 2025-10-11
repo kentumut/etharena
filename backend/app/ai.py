@@ -5,7 +5,13 @@ from typing import Any
 from google import genai
 
 from .embedding import embed_strings
-from .schemas import QuestionResponse, AnswerCreate, FeedbackResponse
+from .schemas import (
+    QuestionResponse,
+    AnswerCreate,
+    FeedbackResponse,
+    HintResponse,
+    CheckAnswerResponse,
+)
 from .db import get_questions, put_questions, get_questions_by_id
 
 client = genai.Client().aio
@@ -13,7 +19,56 @@ client = genai.Client().aio
 MODEL = "gemini-2.5-flash"
 
 
-EXTRACT_QUESTIONS_PROMPT = ""
+EXTRACT_QUESTIONS_PROMPT = """You are an expert data extraction agent specializing in academic materials. Your task is to meticulously parse text from ETH exam sections, identify all questions, and convert them into a single, valid JSON object with a nested structure.
+
+**Primary Directive:**
+- Analyze the provided text for question hierarchies.
+- Extract questions based on the rules and schema below, nesting sub-questions within their parents.
+- Your output must be ONLY the JSON object, with no surrounding text or explanations.
+
+---
+
+### **Core Extraction Rules**
+
+1.  **Hierarchical Structure:** Identify parent questions and their sub-questions (e.g., `T2` is the parent of `T2.a` and `T2.b`). Parent questions must contain their sub-questions within a `sub_questions` array. The introductory text/context of the parent should be stored in its `text` field.
+2.  **Parent Question Fields:** For parent questions that only provide context and are not directly answerable, set their `type` and `answer` fields to `null`.
+3.  **Visual Content Exclusion:** **Crucially, skip any question or sub-question that requires interpreting a diagram, image, or graph.**
+4.  **Markdown for Text:** The question body in the `"text"` field **must** use Markdown for formatting (lists, code blocks, etc.).
+5.  **Handling Missing Information:**
+    - If a point value is not specified, set the `"points"` field to `null`.
+    - If a question lacks a clear ID, generate a logical ID (e.g., `q_1`, `q_1.a`).
+
+ALWAYS TRY TO PROVIDE AN ANSWER
+---
+
+### **Answer Field Schema**
+
+This defines the structure of the `"answer"` field for **answerable** questions.
+
+-   **`multiple_choice`**: `{ "choices": ["Option A", "Option B", ...] }`
+-   **`true_false`**: `{ "choices": ["True", "False"] }`
+-   **`ordering`**: `{ "items_to_order": ["Item 1", "Item 2", ...] }`
+-   **`numerical` & `open_ended`**: `null`
+
+---
+
+### **JSON Schema**
+
+Note the addition of the optional `sub_questions` array to allow for nesting.
+
+```json
+{
+  "questions": [{
+    "id": "string",
+    "points": "integer | null",
+    "type": "true_false|multiple_choice|numerical|open_ended|ordering|null",
+    "text": "string (fully formatted markdown)",
+    "answer": "object",
+    "sub_questions": "[...array of question objects...]"
+  }]
+}
+```
+"""
 HINT_PROMPT = """You are a tutor. Generate a hint for this question that helps without revealing the answer.
 
 Question: {question}
@@ -94,11 +149,9 @@ async def extract_question_from_file(
 ) -> list[QuestionResponse]:
     """
     Extracts questions from the given file using AI.
-
-    This is a stub function. The actual implementation would involve using an AI model to parse the file and extract questions.
-
+    The function sends the file to the AI model, extracts the JSON response,
+    and validates it using the QuestionResponse Pydantic model.
     """
-
     response = await client.models.generate_content(
         model=MODEL,
         contents=[
@@ -107,13 +160,74 @@ async def extract_question_from_file(
         ],
         config=genai.types.GenerateContentConfig(
             response_mime_type="application/json",
-            response_schema=QuestionResponse,  # TODO: Add a separate model
         ),
     )
-    question = QuestionResponse.model_validate(
-        {**response.model_dump(), "aiGen": False}
+
+    json_str = response.candidates[0].content.parts[0].text
+
+    data = json.loads(json_str)
+
+    # The AI returns a structure with a "questions" array
+    # Extract the questions array and take only the first one
+    questions_data = data.get("questions", [])
+
+    if not questions_data:
+        return []
+
+    # Take only the first question
+    first_question_data = questions_data[0]
+
+    # Map AI response fields to QuestionResponse fields
+    from uuid import uuid4
+    from .schemas import AnswerResponse, AnswerType
+
+    question_type = (
+        first_question_data.get("type", "").lower()
+        if first_question_data.get("type")
+        else ""
     )
+    answer_data = first_question_data.get("answer")
+
+    # Map question type to AnswerType enum
+    type_mapping = {
+        "true_false": AnswerType.TRUEFALSE,
+        "multiple_choice": AnswerType.MULTIPLECHOICE,
+        "numerical": AnswerType.NUMERIC,
+        "open_ended": AnswerType.OPENENDED,
+        "ordering": AnswerType.MULTIPLECHOICE,  # Treat ordering as multiple choice
+    }
+    answer_type = type_mapping.get(question_type, AnswerType.OPENENDED)
+
+    # Extract answer options based on type
+    answer_options = None
+    answer_value = None
+    if answer_data:
+        if "choices" in answer_data:
+            answer_options = answer_data["choices"]
+            # For now, use the first choice as the answer
+            answer_value = answer_data["choices"][0] if answer_data["choices"] else None
+        elif "items_to_order" in answer_data:
+            answer_options = answer_data["items_to_order"]
+            # Store the correct order as JSON string
+            answer_value = json.dumps(answer_data["items_to_order"])
+
+    # Create AnswerResponse if we have an answer
+    answer_response = None
+    if answer_value:
+        answer_response = AnswerResponse(id=uuid4(), value=str(answer_value))
+
+    # Create QuestionResponse
+    question = QuestionResponse(
+        id=uuid4(),
+        question=first_question_data.get("text", ""),
+        aiGen=False,
+        answerType=answer_type,
+        answerOptions=answer_options,
+        answer=answer_response,
+    )
+
     asyncio.create_task(embed_and_put_database([question]))
+
     return [question]
 
 
@@ -161,14 +275,16 @@ async def generate_hint(questionId: str, previousHints: list[str] = []) -> str:
     response = await client.models.generate_content(
         model=MODEL,
         contents=[genai.types.Part.from_text(text=prompt)],
-        config={
-            "response_mime_type": "application/json",
-            "response_schema": "string",
-        },
+        config=genai.types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=HintResponse,
+        ),
     )
     if response.text is None:
         raise ValueError("AI response is empty")
-    return response.text
+
+    hint_response = HintResponse.model_validate_json(response.text)
+    return hint_response.hint
 
 
 async def check_answer(questionId: str, userAnswer: AnswerCreate) -> bool:
@@ -178,22 +294,30 @@ async def check_answer(questionId: str, userAnswer: AnswerCreate) -> bool:
     TODO: Make multiple levels of correctness
     """
     question = get_questions_by_id([questionId])[0]
+
+    prompt = f"""Check if the user's answer is correct for the given question.
+
+Question: {question.question}
+User Answer: {userAnswer.value if hasattr(userAnswer, "value") else str(userAnswer)}
+Correct Answer: {question.answer.value if question.answer else "Not provided"}
+
+Determine if the user's answer is correct. Return your response in JSON format:
+{{"is_correct": true}} or {{"is_correct": false}}
+"""
+
     response = await client.models.generate_content(
         model=MODEL,
-        contents=[
-            genai.types.Part.from_text(
-                text=f"Check if the answer '{userAnswer}' is correct for the question '{question.question}'. Answer with 'true' or 'false'."
-            )
-        ],
+        contents=[genai.types.Part.from_text(text=prompt)],
         config=genai.types.GenerateContentConfig(
             response_mime_type="application/json",
-            response_schema="true|false",
+            response_schema=CheckAnswerResponse,
         ),
     )
     if response.text is None:
         raise RuntimeError("AI response is empty")
 
-    return response.text.lower() == "true"  # TODO: Rework
+    check_response = CheckAnswerResponse.model_validate_json(response.text)
+    return check_response.is_correct
 
 
 async def generate_feedback(

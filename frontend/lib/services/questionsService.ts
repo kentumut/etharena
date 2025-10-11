@@ -4,14 +4,15 @@ const IS_TEST = process.env.NEXT_PUBLIC_ENV === "test";
 
 export interface QuestionAnswer {
   id: string;
-  answer: string;
+  value: string;
 }
 
 export interface Question {
   id: string;
   question: string;
   aiGen: boolean;
-  answerType: number;
+  answerType: string;
+  answerOptions?: string[];
   answer: QuestionAnswer;
   authorID: string;
 }
@@ -25,7 +26,7 @@ const mockQuestions = [
     answerType: 1,
     answer: {
       id: "018f8e82-9d6c-7c3a-b4a4-187d5d25c112",
-      answer: "0.3",
+      value: "0.3", // Changed from "answer" to "value"
     },
     authorID: "user_001",
   },
@@ -37,7 +38,7 @@ const mockQuestions = [
     answerType: 2,
     answer: {
       id: "018f8e82-9d6c-7c3a-b4a4-187d5d25c114",
-      answer: "True",
+      value: "True", // Changed from "answer" to "value"
     },
     authorID: "teacher_042",
   },
@@ -49,7 +50,8 @@ const mockQuestions = [
     answerType: 3,
     answer: {
       id: "018f8e82-9d6c-7c3a-b4a4-187d5d25c116",
-      answer:
+      // Changed from "answer" to "value"
+      value:
         "Because the data are evenly spaced and symmetric, the mean equals the median, which is the middle value (3).",
     },
     authorID: "ai_model_01",
@@ -62,7 +64,7 @@ const mockQuestions = [
     answerType: 4, // multiple choice
     answer: {
       id: "018f8e82-9d6c-7c3a-b4a4-187d5d25c116",
-      answer: "3",
+      value: "3", // Changed from "answer" to "value"
     },
     choices: ["1", "2", "3", "4", "5"],
     authorID: "ai_model_01",
@@ -83,52 +85,49 @@ export async function generateQuestion({
   }
 
   if (IS_TEST) {
-    return mockQuestions[3];
+    // Fix: Ensure answerType is a string to match the Question interface
+    const mock = {
+      ...mockQuestions[3],
+      answerType: String(mockQuestions[3].answerType),
+    };
+    return mock as Question;
   }
 
   const fileToSend =
     source instanceof File
       ? source
       : new File([source], filename ?? "selection.png", {
-          type: source.type || "image/png",
+          type: (source as Blob).type || "image/png",
         });
+
+  console.log("File to send :", fileToSend.size);
+  console.log("File to send type :", fileToSend.type);
 
   const formData = new FormData();
   formData.append("file", fileToSend, fileToSend.name);
 
-  return (
-    await apiClient.fetchWithJsonResponse<Question[]>("/question/generate", {
+  const questions = await apiClient.fetchWithJsonResponse<Question[]>(
+    "/question/generate",
+    {
       body: formData,
       method: "POST",
-    })
-  )[0];
+    },
+  );
+
+  // Fix: Ensure answerType is a string to match the Question interface
+  if (questions && questions.length > 0) {
+    const question = questions[0];
+    if (typeof question.answerType !== "string") {
+      return { ...question, answerType: String(question.answerType) };
+    }
+    return question;
+  }
+
+  throw new Error("No question generated from API");
 }
 
 function normalizeAnswer(value: string | undefined | null): string {
   return (value ?? "").replace(/\s+/g, " ").trim().toLowerCase();
-}
-
-export async function checkAnswer(params: {
-  questionId: string;
-  userAnswer: string;
-  expectedAnswer?: string;
-}): Promise<boolean> {
-  const { questionId, userAnswer, expectedAnswer } = params;
-
-  // Use mock data locally to evaluate answers
-  const matching = mockQuestions.find((q) => q.id === questionId);
-  if (matching) {
-    return (
-      normalizeAnswer(matching.answer?.answer) === normalizeAnswer(userAnswer)
-    );
-  }
-
-  if (expectedAnswer) {
-    return normalizeAnswer(expectedAnswer) === normalizeAnswer(userAnswer);
-  }
-
-  // If not found and no expected answer, fall back to a simple non-empty check
-  return normalizeAnswer(userAnswer).length > 0;
 }
 
 const hints: Record<string, string> = IS_TEST
@@ -151,11 +150,50 @@ export async function getHint(params: { questionId: string }): Promise<string> {
   );
 }
 
-export async function checkQuestion(params: {
+export async function checkAnswer(params: {
   questionId: string;
   userAnswer: string;
+  expectedAnswer?: string;
+  answerType?: string;
 }): Promise<boolean> {
-  const { questionId, userAnswer } = params;
+  const { questionId, userAnswer, expectedAnswer, answerType } = params;
+
+  // For non-open-ended questions, validate on the frontend
+  if (
+    userAnswer &&
+    (answerType === "multiplechoice" ||
+      answerType === "truefalse" ||
+      answerType === "numeric")
+  ) {
+    // If expectedAnswer is an object with a value property, extract it
+    let expected = expectedAnswer;
+    if (
+      expectedAnswer &&
+      typeof expectedAnswer === "object" &&
+      "value" in expectedAnswer
+    ) {
+      // @ts-ignore
+      expected = expectedAnswer.value;
+    }
+    console.log(userAnswer, expected);
+    switch (answerType) {
+      case "numeric":
+        return normalizeAnswer(userAnswer) === normalizeAnswer(expected);
+
+      case "truefalse":
+        // Just compare normalized answers, no answerOptions
+        return normalizeAnswer(userAnswer) === normalizeAnswer(expected);
+
+      case "multiplechoice":
+        // Just compare normalized answers, no answerOptions
+        return normalizeAnswer(userAnswer) === normalizeAnswer(expected);
+
+      default:
+        break;
+    }
+  }
+
+  // For open-ended questions or when answer info is missing, use backend validation
   return apiClient.fetchJson<boolean>("/question/check", {
     method: "POST",
     body: JSON.stringify({ questionId, userAnswer: { value: userAnswer } }),

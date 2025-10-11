@@ -1,13 +1,13 @@
-from enum import IntEnum
+from enum import Enum, IntEnum
 from uuid import UUID
 from pydantic import BaseModel, Field
 
 
-class AnswerType(IntEnum):
-    NUMERIC = 1
-    TRUEFALSE = 2
-    OPENENDED = 3
-    MULTIPLECHOICE = 4
+class AnswerType(str, Enum):
+    NUMERIC = "numeric"
+    TRUEFALSE = "truefalse"
+    OPENENDED = "openended"
+    MULTIPLECHOICE = "multiplechoice"
 
 
 class AnswerCreate(BaseModel):
