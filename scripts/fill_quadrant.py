@@ -39,11 +39,13 @@ DEFAULT_MODEL_ID = "onnx-community/embeddinggemma-300m-ONNX"
 EMBEDDING_MODEL_ID = DEFAULT_MODEL_ID
 _EMBEDDING_SESSION: ort.InferenceSession | None = None
 _EMBEDDING_TOKENIZER: AutoTokenizer | None = None
+_EMBEDDING_PROVIDERS: List[str] = []
+USE_CUDA = True
 
 
 def _ensure_embedding_session(model_id: str | None = None) -> None:
     """Load the ONNX embedding model and tokenizer, preferring CoreML acceleration."""
-    global EMBEDDING_MODEL_ID, _EMBEDDING_SESSION, _EMBEDDING_TOKENIZER
+    global EMBEDDING_MODEL_ID, _EMBEDDING_SESSION, _EMBEDDING_TOKENIZER, _EMBEDDING_PROVIDERS
 
     target_model = model_id or EMBEDDING_MODEL_ID or DEFAULT_MODEL_ID
     if EMBEDDING_MODEL_ID != target_model:
@@ -70,7 +72,7 @@ def _ensure_embedding_session(model_id: str | None = None) -> None:
         available = set(ort.get_available_providers())
     except AttributeError:
         available = set()
-    if "CUDAExecutionProvider" in available:
+    if USE_CUDA and "CUDAExecutionProvider" in available:
         providers.append("CUDAExecutionProvider")
     if "CoreMLExecutionProvider" in available:
         providers.append("CoreMLExecutionProvider")
@@ -86,6 +88,7 @@ def _ensure_embedding_session(model_id: str | None = None) -> None:
     _EMBEDDING_SESSION = session
     _EMBEDDING_TOKENIZER = tokenizer
     EMBEDDING_MODEL_ID = target_model
+    _EMBEDDING_PROVIDERS = providers
 
 
 def embed_strings(items: List[str]) -> List[List[float]]:
@@ -95,7 +98,19 @@ def embed_strings(items: List[str]) -> List[List[float]]:
     assert _EMBEDDING_TOKENIZER is not None
 
     encoded = _EMBEDDING_TOKENIZER(items, padding=True, return_tensors="np")
-    outputs = _EMBEDDING_SESSION.run(None, encoded.data)
+    try:
+        outputs = _EMBEDDING_SESSION.run(None, encoded.data)
+    except Exception as exc:
+        if "CUDAExecutionProvider" in _EMBEDDING_PROVIDERS and USE_CUDA:
+            # Retry without CUDA
+            global USE_CUDA
+            print("CUDA execution failed, retrying on CPU/CoreML.", file=sys.stderr)
+            USE_CUDA = False
+            _ensure_embedding_session()
+            assert _EMBEDDING_SESSION is not None
+            outputs = _EMBEDDING_SESSION.run(None, encoded.data)
+        else:
+            raise
     if len(outputs) == 2:
         _, embeddings = outputs
     else:
@@ -105,8 +120,10 @@ def embed_strings(items: List[str]) -> List[List[float]]:
     return np.asarray(embeddings).tolist()
 
 
-def _embedding_initializer(model_id: str) -> None:
+def _embedding_initializer(model_id: str, use_cuda: bool) -> None:
     """Initializer for multiprocessing workers to load the embedding session."""
+    global USE_CUDA
+    USE_CUDA = use_cuda
     _ensure_embedding_session(model_id)
 
 
@@ -349,14 +366,21 @@ def parse_args() -> argparse.Namespace:
         default=DEFAULT_MODEL_ID,
         help="Embedding model identifier to load (default: %(default)s).",
     )
+    parser.add_argument(
+        "--disable-cuda",
+        action="store_true",
+        help="Disable CUDA execution provider and run on CPU/CoreML.",
+    )
     return parser.parse_args()
 
 
 def main() -> None:
     """Entry point: build records, embed them in batches, and upsert to Qdrant."""
     args = parse_args()
-    global EMBEDDING_MODEL_ID
+    global EMBEDDING_MODEL_ID, USE_CUDA
     EMBEDDING_MODEL_ID = args.model_id or DEFAULT_MODEL_ID
+    if args.disable_cuda:
+        USE_CUDA = False
     root_path = Path(args.root).resolve()
     if not root_path.exists():
         raise SystemExit(f"Root path not found: {root_path}")
@@ -441,7 +465,7 @@ def main() -> None:
             with ProcessPoolExecutor(
                 max_workers=args.workers,
                 initializer=_embedding_initializer,
-                initargs=(EMBEDDING_MODEL_ID,),
+                initargs=(EMBEDDING_MODEL_ID, USE_CUDA),
             ) as executor:
                 futures = [
                     executor.submit(_embed_texts, [record.embedding_text for record in batch])
