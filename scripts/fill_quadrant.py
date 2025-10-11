@@ -40,6 +40,7 @@ EMBEDDING_MODEL_ID = DEFAULT_MODEL_ID
 _EMBEDDING_SESSION: ort.InferenceSession | None = None
 _EMBEDDING_TOKENIZER: AutoTokenizer | None = None
 _EMBEDDING_PROVIDERS: List[str] = []
+global USE_CUDA
 USE_CUDA = True
 
 
