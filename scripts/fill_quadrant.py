@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
 End-to-end utility that
-1. walks a local exam export and parses every `question.json`,
+1. walks a local exam export and merges each `question.json` with its `answer.json`,
 2. flattens questions plus their sub-questions into standalone records,
-3. embeds each record using the backend embedding model, and
-4. writes both embeddings and source metadata into a Qdrant collection.
+3. embeds only the question content (answers excluded) using the backend embedding model, and
+4. writes both embeddings and enriched metadata into a Qdrant collection.
 """
 
 from __future__ import annotations
@@ -12,9 +12,10 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from dataclasses import asdict, dataclass
+from copy import deepcopy
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterator, List, Sequence
+from typing import Iterator, List, Sequence, Tuple
 from uuid import uuid4
 
 try:
@@ -25,7 +26,7 @@ except ImportError as exc:  # pragma: no cover - optional dependency
 
 from backend.app.config import embedding_config
 from backend.app.embedding import embed_strings, model_id
-from scripts.parse_questions import Question, parse_question_file
+from scripts.parse_answers import iter_merged_questions
 
 
 @dataclass
@@ -45,6 +46,63 @@ def chunked(items: Sequence[QuestionRecord], size: int) -> Iterator[Sequence[Que
         yield items[start : start + size]
 
 
+def sanitize_question_for_embedding(node: object) -> object:
+    """Drop validated answer artifacts from the structure before embedding."""
+    if isinstance(node, dict):
+        return {
+            key: sanitize_question_for_embedding(value)
+            for key, value in node.items()
+            if key not in {"validated_answer", "final_answer_text"}
+        }
+    if isinstance(node, list):
+        return [sanitize_question_for_embedding(item) for item in node]
+    return node
+
+
+def extract_final_answer_text(validated_answer: object) -> str | None:
+    """Extract a human-readable text from the validated answer payload."""
+    texts: List[str] = []
+
+    def add(text: object) -> None:
+        if isinstance(text, str):
+            stripped = text.strip()
+            if stripped:
+                texts.append(stripped)
+
+    if isinstance(validated_answer, str):
+        add(validated_answer)
+    elif isinstance(validated_answer, dict):
+        add(validated_answer.get("text"))
+        value = validated_answer.get("value")
+        if isinstance(value, dict):
+            add(value.get("text"))
+            answers = value.get("answers")
+            if isinstance(answers, list):
+                for item in answers:
+                    if isinstance(item, dict):
+                        add(item.get("text"))
+                    else:
+                        add(item)
+            comments = value.get("comments")
+            if isinstance(comments, list):
+                for comment in comments:
+                    if isinstance(comment, dict):
+                        add(comment.get("text"))
+                    else:
+                        add(comment)
+        else:
+            add(value)
+    if not texts:
+        return None
+    unique: List[str] = []
+    seen = set()
+    for text in texts:
+        if text not in seen:
+            seen.add(text)
+            unique.append(text)
+    return "\n\n".join(unique)
+
+
 def render_progress(processed: int, total: int, *, width: int = 40) -> None:
     """Render a simple textual progress bar."""
     if total <= 0:
@@ -56,34 +114,43 @@ def render_progress(processed: int, total: int, *, width: int = 40) -> None:
     print(f"\rProgress [{bar}] {processed}/{total}", end=end, file=sys.stderr, flush=True)
 
 
-def iter_question_nodes(question: Question) -> Iterator[Question]:
-    """Depth-first traversal over a question and all its sub-questions."""
-    yield question
-    for child in question.sub_questions:
-        yield from iter_question_nodes(child)
+def iter_question_nodes(question: dict, inherited_answer: object = None) -> Iterator[Tuple[dict, object]]:
+    """Depth-first traversal over a question dict and all its sub-questions."""
+    current_answer = question.get("validated_answer", inherited_answer) if isinstance(question, dict) else inherited_answer
+    yield question, current_answer
+    sub_questions = question.get("sub_questions") if isinstance(question, dict) else None
+    if isinstance(sub_questions, list):
+        for child in sub_questions:
+            if isinstance(child, dict):
+                yield from iter_question_nodes(child, current_answer)
 
 
 def build_records(root: Path) -> List[QuestionRecord]:
     """Parse every question file under `root` and return the flattened question records."""
     records: list[QuestionRecord] = []
-    for file_path in sorted(root.rglob("question.json")):
-        questions = parse_question_file(file_path)
-        if not questions:
+    for merged in iter_merged_questions(root):
+        question_path = merged.question_path
+        relative_path = question_path.relative_to(root)
+        questions = merged.payload.get("questions")
+        if not isinstance(questions, list) or not questions:
             continue
-        relative_path = file_path.relative_to(root)
         for question in questions:
-            for node in iter_question_nodes(question):
-                data = asdict(node)
-                embedding_text = json.dumps(data, ensure_ascii=False, sort_keys=True)
+            for node, validated_answer in iter_question_nodes(question):
+                question_entry = deepcopy(node)
+                final_answer_text = extract_final_answer_text(validated_answer)
+                embedding_source = sanitize_question_for_embedding(question_entry)
+                embedding_text = json.dumps(embedding_source, ensure_ascii=False, sort_keys=True)
                 if not embedding_text.strip():
                     continue
                 # Payload mirrors what we want to inspect from Qdrant later.
                 payload = {
                     "source_file": str(relative_path),
-                    "question_id": node.id,
-                    "question_type": node.qtype,
-                    "points": node.points,
-                    "question_json": data,
+                    "question_id": question_entry.get("id"),
+                    "question_type": question_entry.get("type"),
+                    "points": question_entry.get("points"),
+                    "question_json": question_entry,
+                    "validated_answer": validated_answer,
+                    "final_answer_text": final_answer_text,
                     "embedding_model": model_id,
                 }
                 records.append(
