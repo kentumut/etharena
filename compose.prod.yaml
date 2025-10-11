@@ -5,6 +5,7 @@ services:
     restart: unless-stopped
     depends_on:
       - postgres
+      - qdrant
     environment:
       PRODUCTION: 1
       FRONTEND_ADDR: ${FRONTEND_ADDR}
@@ -24,6 +25,8 @@ services:
     restart: unless-stopped
     environment:
       NEXT_PUBLIC_BACKEND_URL: ${BACKEND_URL}
+    depends_on:
+      - backend
     #ports:
     #  - "3000:3000"
     expose:

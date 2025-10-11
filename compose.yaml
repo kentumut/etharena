@@ -9,6 +9,7 @@ services:
         BUILD_TARGET: dev
     depends_on:
       - postgres
+      - qdrant
     env_file:
       - .env
     environment:
