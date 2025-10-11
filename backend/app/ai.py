@@ -200,7 +200,7 @@ async def generate_feedback(
     response = await asyncio.to_thread(
         client.models.generate_content,
         model=MODEL,
-        contents=[genai.types.Part.from_text(text=prompt)],
+        contents=genai.types.Part.from_text(text=prompt),
         config={"response_mime_type": "application/json"},
     )
     if not hasattr(response, "text") or response.text is None:

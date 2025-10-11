@@ -1,22 +1,20 @@
 from qdrant_client import QdrantClient
 from qdrant_client.models import PointStruct, VectorParams, Distance
 
+from .config import embedding_config
 from .schemas import QuestionResponse
 
 client = QdrantClient(host="qdrant", port=6333)
 
-# EMBEDDING_SIZE = 1024  # BAAI/bge-large-en-v1.5
-EMBEDDING_SIZE = 768  # gemmaembedding
-QUESTION_SEARCH_LIMIT = 10
-QUESTION_SEARCH_THRESHOLD = 0.8  # Cosine
-
 
 def initialize():
-    if client.collection_exists(f"questions_{EMBEDDING_SIZE}"):
+    if client.collection_exists(f"questions_{embedding_config.embeddingSize}"):
         return
     client.create_collection(
-        collection_name=f"questions_{EMBEDDING_SIZE}",
-        vectors_config=VectorParams(size=EMBEDDING_SIZE, distance=Distance.COSINE),
+        collection_name=f"questions_{embedding_config.embeddingSize}",
+        vectors_config=VectorParams(
+            size=embedding_config.embeddingSize, distance=Distance.COSINE
+        ),
     )
 
 
@@ -27,11 +25,11 @@ def close():
 def get_questions(
     query: list[float],
     *,
-    limit: int = QUESTION_SEARCH_LIMIT,
-    threshold: float = QUESTION_SEARCH_THRESHOLD,
+    limit: int = embedding_config.qdrantQuestionSearchLimit,
+    threshold: float = embedding_config.qdrantQuestionSearchThreshold,
 ):
     results = client.search(
-        collection_name="questions",
+        collection_name=f"questions_{embedding_config.embeddingSize}",
         query_vector=query,
         limit=limit,
         score_threshold=threshold,
@@ -41,7 +39,7 @@ def get_questions(
 
 def put_questions(questions: list[QuestionResponse], embeddings: list[list[float]]):
     client.upsert(
-        collection_name="questions",
+        collection_name=f"questions_{embedding_config.embeddingSize}",
         points=[
             PointStruct(
                 id=str(question.id),
