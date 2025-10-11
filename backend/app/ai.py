@@ -83,10 +83,31 @@ async def extract_questions_from_file(
             genai.types.Part.from_bytes(data=file, mime_type=mime_type),
         ],
     )
-    return [
-        QuestionResponse.model_validate({**item, "aiGen": False})
-        for item in response.model_dump()
-    ]
+    # If the response is a list of strings, wrap each string as a dict with required fields
+    items = response.model_dump()
+    question_responses = []
+    for item in items:
+        if isinstance(item, str):
+            question_responses.append(
+                QuestionResponse.model_validate(
+                    {
+                        "question": item,
+                        "aiGen": False,
+                        "answerType": 3,  # AnswerType.OPENENDED
+                        "answerOptions": None,
+                        "answer": None,
+                    }
+                )
+            )
+        elif isinstance(item, dict):
+            question_responses.append(
+                QuestionResponse.model_validate({**item, "aiGen": False})
+            )
+        else:
+            raise ValueError(
+                "Unexpected item type in extract_questions_from_file response"
+            )
+    return question_responses
 
 
 async def get_or_generate_similar_questions(
