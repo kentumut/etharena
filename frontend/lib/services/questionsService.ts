@@ -104,13 +104,8 @@ export async function generateQuestion({
     source instanceof File
       ? source
       : new File([source], filename ?? "selection.png", {
-<<<<<<< HEAD
-          type: (source as Blob).type || "image/png",
+          type: source.type || "image/png",
         });
-=======
-        type: source.type || "image/png",
-      });
->>>>>>> 3ac67ab429a4bc2fa54aee42780c0159c3d2c4ae
 
   console.log("File to send :", fileToSend.size);
   console.log("File to send type :", fileToSend.type);
@@ -144,10 +139,10 @@ function normalizeAnswer(value: string | undefined | null): string {
 
 const hints: Record<string, string> = IS_TEST
   ? {
-    [mockQuestions[0].id]: "Average the three class fractions as decimals.",
-    [mockQuestions[1].id]: "Simplify 2/4 first before deciding True/False.",
-    [mockQuestions[2].id]: "Consider symmetry and evenly spaced numbers.",
-  }
+      [mockQuestions[0].id]: "Average the three class fractions as decimals.",
+      [mockQuestions[1].id]: "Simplify 2/4 first before deciding True/False.",
+      [mockQuestions[2].id]: "Consider symmetry and evenly spaced numbers.",
+    }
   : {};
 
 export async function getHint(params: { questionId: string }): Promise<string> {
