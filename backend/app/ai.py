@@ -72,6 +72,23 @@ async def embed_and_put_database(questions: list[QuestionResponse]):
     put_questions(questions=questions, embeddings=embeddings)
 
 
+async def search_questions_by_text(
+    query: str, top_k: int = 5
+) -> list[QuestionResponse]:
+    """
+    Searches for similar questions in the database based on the provided text query.
+
+    Args:
+        query (str): The text query to search for similar questions.
+        top_k (int): The number of top similar questions to retrieve.
+
+    Returns:
+        list[QuestionResponse]: A list of similar questions from the database.
+    """
+    embedding = embed_strings([query])[0]
+    return await asyncio.to_thread(get_questions, query=embedding, limit=top_k)
+
+
 async def extract_question_from_file(
     file: bytes, mime_type: str
 ) -> list[QuestionResponse]:
