@@ -46,6 +46,7 @@ USE_CUDA = True
 
 def _ensure_embedding_session(model_id: str | None = None) -> None:
     """Load the ONNX embedding model and tokenizer, preferring CoreML acceleration."""
+    global USE_CUDA
     global EMBEDDING_MODEL_ID, _EMBEDDING_SESSION, _EMBEDDING_TOKENIZER, _EMBEDDING_PROVIDERS
 
     target_model = model_id or EMBEDDING_MODEL_ID or DEFAULT_MODEL_ID
