@@ -5,7 +5,7 @@ from google import genai
 
 from .embedding import embed_strings
 from .schemas import AnswerResponse, QuestionResponse
-from .db import get_questions, put_questions
+from .db import get_questions, put_questions, get_questions_by_id
 
 client = genai.Client()
 
@@ -127,14 +127,14 @@ async def get_or_generate_similar_questions(
     return list({q.id: q for qs in question_lists for q in qs}.values())
 
 
-async def generate_hint(
-    question: QuestionResponse, previousHints: list[str] = []
-) -> str:
+async def generate_hint(questionId: str, previousHints: list[str] = []) -> str:
     """
     Generates hints for the given question and answer.
 
     We can add previous hints
     """
+    question = get_questions_by_id([questionId])[0]
+
     # Get the correct answer
     correct_answer = "Not provided"
     if question.answer is not None:

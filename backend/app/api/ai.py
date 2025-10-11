@@ -1,5 +1,5 @@
 from typing import Any
-import uuid
+from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, UploadFile
 from pydantic import BaseModel, Field
@@ -28,12 +28,12 @@ async def generate_question(file: UploadFile) -> list[QuestionResponse]:
     # Fallback example if no questions are extracted
     return [
         QuestionResponse(
-            id=uuid.UUID("018f8e82-9d6c-7c3a-b4a4-187d5d25c115"),
+            id=UUID("018f8e82-9d6c-7c3a-b4a4-187d5d25c115"),
             question="Which of the following is the middle value of the dataset $[1, 2, 3, 4, 5]$?",
             aiGen=True,
             answerType=AnswerType.MULTIPLECHOICE,
             answer=AnswerResponse(
-                id=uuid.UUID("018f8e82-9d6c-7c3a-b4a4-187d5d25c116"),
+                id=UUID("018f8e82-9d6c-7c3a-b4a4-187d5d25c116"),
                 answer="3",
             ),
             answerOptions=["1", "2", "3", "4", "5"],
@@ -42,8 +42,11 @@ async def generate_question(file: UploadFile) -> list[QuestionResponse]:
 
 
 @router.post("/hints", response_model=str)
-async def generate_hints(question: QuestionResponse, previousHints: list[str] = []):
-    return await ai.generate_hint(question, previousHints)
+async def generate_hints(questionId: UUID, previousHints: list[str] = []):
+    try:
+        return await ai.generate_hint(str(questionId), previousHints)
+    except KeyError as e:
+        raise HTTPException(status_code=404, detail="Question not found") from e
 
 
 class CheckRequest(BaseModel):
