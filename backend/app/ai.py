@@ -3,7 +3,9 @@ import json
 
 from google import genai
 
+from .embedding import embed_strings
 from .schemas import AnswerResponse, QuestionResponse
+from .db import get_questions, put_questions
 
 client = genai.Client()
 
@@ -65,7 +67,12 @@ ANSWER_PROMPT = ""
 # We probably need a separate file for prompts
 
 
-async def extract_questions_from_file(
+async def embed_and_put_database(questions: list[QuestionResponse]):
+    embeddings = embed_strings([q.question for q in questions])
+    put_questions(questions=questions, embeddings=embeddings)
+
+
+async def extract_question_from_file(
     file: bytes, mime_type: str
 ) -> list[QuestionResponse]:
     """
@@ -83,10 +90,11 @@ async def extract_questions_from_file(
             genai.types.Part.from_bytes(data=file, mime_type=mime_type),
         ],
     )
-    return [
-        QuestionResponse.model_validate({**item, "aiGen": False})
-        for item in response.model_dump()
-    ]
+    question = QuestionResponse.model_validate(
+        {**response.model_dump(), "aiGen": False}
+    )
+    asyncio.create_task(embed_and_put_database([question]))
+    return [question]
 
 
 async def get_or_generate_similar_questions(
@@ -95,7 +103,11 @@ async def get_or_generate_similar_questions(
     """
     Retrieves similar questions from the database. If none are good enough, generate new ones using AI from not so good ones.
     """
-    raise NotImplementedError
+    embeddings = embed_strings([q.question for q in questions])
+    question_lists = await asyncio.gather(
+        *[asyncio.to_thread(get_questions, query=embedding) for embedding in embeddings]
+    )
+    return list({q.id: q for qs in question_lists for q in qs}.values())
 
 
 async def generate_hint(
@@ -178,12 +190,12 @@ async def generate_feedback(
     """
     prompt = FEEDBACK_PROMPT.format(
         question=question.question,
-        user_answer=userAnswer.answer
-        if hasattr(userAnswer, "answer")
-        else str(userAnswer),
-        provided_answer=question.answer
-        if hasattr(question, "answer")
-        else str(question),
+        user_answer=(
+            userAnswer.answer if hasattr(userAnswer, "answer") else str(userAnswer)
+        ),
+        provided_answer=(
+            question.answer if hasattr(question, "answer") else str(question)
+        ),
     )
     response = await asyncio.to_thread(
         client.models.generate_content,

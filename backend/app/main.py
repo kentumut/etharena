@@ -3,11 +3,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 
 from .api import routers
+from .db import initialize as initialize_db, close as close_db
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    initialize_db()
     yield
+    close_db()
 
 
 app = FastAPI(
