@@ -20,6 +20,7 @@ import {
   generateQuestion,
   getHint,
   type Question,
+  AnswerType,
 } from "@/lib/services/questionsService";
 import { cn } from "@/lib/utils";
 
@@ -41,12 +42,6 @@ type RenderedPage = {
 
 type PageSelection = SelectionRect & { page: number };
 
-enum AnswerType {
-  NUMERIC = 1,
-  TRUEFALSE = 2,
-  OPENENDED = 3,
-  MULTIPLECHOICE = 4,
-}
 
 export default function EthArenaPage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);

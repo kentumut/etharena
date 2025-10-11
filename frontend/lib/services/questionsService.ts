@@ -7,11 +7,18 @@ export interface QuestionAnswer {
   answer: string;
 }
 
+export enum AnswerType {
+  NUMERIC = 1,
+  TRUEFALSE = 2,
+  OPENENDED = 3,
+  MULTIPLECHOICE = 4
+}
+
 export interface Question {
   id: string;
   question: string;
   aiGen: boolean;
-  answerType: number;
+  answerType: AnswerType;
   answer: QuestionAnswer;
   authorID: string;
 }
@@ -22,7 +29,7 @@ const mockQuestions = [
     question:
       "Compute the class averages below:\n\nClass1: $\\frac{1}{1+12+7}=\\frac{5}{100}$  \r\nClass2: $\\frac{42}{10+8+42}=\\frac{42}{60}$  \r\nClass3: $\\frac{3}{16+1+3}=\\frac{15}{100}$  \r\nAverage: $\\frac{90}{100}/3 = \\underline{\\underline{0.3}}$",
     aiGen: true,
-    answerType: 1,
+    answerType: AnswerType.NUMERIC,
     answer: {
       id: "018f8e82-9d6c-7c3a-b4a4-187d5d25c112",
       answer: "0.3",
@@ -34,7 +41,7 @@ const mockQuestions = [
     question:
       "The expression $\\frac{2}{4}$ is equal to $0.5$. **True or False?**",
     aiGen: false,
-    answerType: 2,
+    answerType: AnswerType.TRUEFALSE,
     answer: {
       id: "018f8e82-9d6c-7c3a-b4a4-187d5d25c114",
       answer: "True",
@@ -46,7 +53,7 @@ const mockQuestions = [
     question:
       "Explain why the average value of the dataset $[1, 2, 3, 4, 5]$ is equal to the middle value.",
     aiGen: true,
-    answerType: 3,
+    answerType: AnswerType.OPENENDED,
     answer: {
       id: "018f8e82-9d6c-7c3a-b4a4-187d5d25c116",
       answer:
@@ -59,7 +66,7 @@ const mockQuestions = [
     question:
       "Which of the following is the middle value of the dataset $[1, 2, 3, 4, 5]$?",
     aiGen: true,
-    answerType: 4, // multiple choice
+    answerType: AnswerType.MULTIPLECHOICE,
     answer: {
       id: "018f8e82-9d6c-7c3a-b4a4-187d5d25c116",
       answer: "3",
@@ -90,8 +97,8 @@ export async function generateQuestion({
     source instanceof File
       ? source
       : new File([source], filename ?? "selection.png", {
-          type: source.type || "image/png",
-        });
+        type: source.type || "image/png",
+      });
 
   const formData = new FormData();
   formData.append("file", fileToSend, fileToSend.name);
@@ -133,10 +140,10 @@ export async function checkAnswer(params: {
 
 const hints: Record<string, string> = IS_TEST
   ? {
-      [mockQuestions[0].id]: "Average the three class fractions as decimals.",
-      [mockQuestions[1].id]: "Simplify 2/4 first before deciding True/False.",
-      [mockQuestions[2].id]: "Consider symmetry and evenly spaced numbers.",
-    }
+    [mockQuestions[0].id]: "Average the three class fractions as decimals.",
+    [mockQuestions[1].id]: "Simplify 2/4 first before deciding True/False.",
+    [mockQuestions[2].id]: "Consider symmetry and evenly spaced numbers.",
+  }
   : {};
 
 export async function getHint(params: { questionId: string }): Promise<string> {
