@@ -127,9 +127,7 @@ async def get_or_generate_similar_questions(
     return list({q.id: q for qs in question_lists for q in qs}.values())
 
 
-async def generate_hint(
-    questionId: str, previousHints: list[str] = []
-) -> FeedbackResponse:
+async def generate_hint(questionId: str, previousHints: list[str] = []) -> str:
     """
     Generates hints for the given question and answer.
 
