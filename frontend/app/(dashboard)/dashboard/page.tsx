@@ -9,7 +9,6 @@ import type { ChangeEvent, DragEvent, MouseEvent, WheelEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { LatexRenderer } from "@/components/LatexRenderer";
-import { TeamBanner } from "@/components/team-banner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -111,6 +110,7 @@ export default function EthArenaPage() {
       image.src = src;
     });
   }, []);
+  const pdfUploaded = useMemo(() => renderedPages.length > 0, [renderedPages]);
 
   const createSelectionFile = useCallback(
     async (selection: PageSelection) => {
@@ -822,57 +822,58 @@ export default function EthArenaPage() {
         </div>
 
         <div className="flex flex-col items-center gap-3 text-center">
-          <h1
+          {!pdfUploaded && <><h1
             id="main-title"
             className="mb-0 mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl transform translate-y-6 sm:translate-y-8 lg:translate-y-10"
             style={{ textShadow: '0 2px 12px rgba(0,0,0,0.35)' }}
           >
             What are we studying together?
           </h1>
-          <div className="mt-6 md:mt-8 flex w-full justify-center items-center min-h-[35vh] md:min-h-[45vh]">
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={() => fileInputRef.current?.click()}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  fileInputRef.current?.click();
-                }
-              }}
-              onDragEnter={handleDragOver}
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-              className={cn(
-                "group relative w-full max-w-2xl h-[30vh] md:h-[38vh] rounded-2xl border-2 border-dashed bg-neutral-900/60 transition",
-                "hover:bg-neutral-900/80 focus:outline-none focus:ring-2 focus:ring-neutral-500/30",
-                isDragging
-                  ? "border-neutral-500 animate-pulse"
-                  : "border-neutral-700",
-              )}
-            >
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3">
-                <Upload
-                  className={cn(
-                    "h-8 w-8 transition text-neutral-400 group-hover:text-red-600",
-                  )}
+            <div className="mt-6 md:mt-8 flex w-full justify-center items-center min-h-[35vh] md:min-h-[45vh]">
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => fileInputRef.current?.click()}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }}
+                onDragEnter={handleDragOver}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+                className={cn(
+                  "group relative w-full max-w-2xl h-[30vh] md:h-[38vh] rounded-2xl border-2 border-dashed bg-neutral-900/60 transition",
+                  "hover:bg-neutral-900/80 focus:outline-none focus:ring-2 focus:ring-neutral-500/30",
+                  isDragging
+                    ? "border-neutral-500 animate-pulse"
+                    : "border-neutral-700",
+                )}
+              >
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3">
+                  <Upload
+                    className={cn(
+                      "h-8 w-8 transition text-neutral-400 group-hover:text-red-600",
+                    )}
+                  />
+                  <span className={`${geist.className} text-xl font-semibold text-neutral-200`}>Upload PDF</span>
+                  <span className={`${geist.className} text-sm text-neutral-500`}>Drag & drop your file here or click to browse</span>
+                </div>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  onChange={(event) => handleFileSelection(event.target.files)}
+                  className="hidden"
                 />
-                <span className={`${geist.className} text-xl font-semibold text-neutral-200`}>Upload PDF</span>
-                <span className={`${geist.className} text-sm text-neutral-500`}>Drag & drop your file here or click to browse</span>
               </div>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="application/pdf,.pdf"
-                onChange={(event) => handleFileSelection(event.target.files)}
-                className="hidden"
-              />
             </div>
-          </div>
+          </>}
 
           {error && <p className="text-sm text-red-300">{error}</p>}
-          {renderedPages.length > 0 && !selectionConfirmed && (
+          {pdfUploaded && !selectionConfirmed && (
             <div className="mt-8 flex w-full flex-col items-center gap-6">
               <div className="flex w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-neutral-800 bg-black/30 shadow-[0_0_25px_rgba(239,68,68,0.2)]">
                 <div className={`${geist.className} flex flex-col gap-3 border-b border-neutral-800/80 bg-black/40 px-5 py-4 text-sm text-neutral-300 md:flex-row md:items-center md:justify-between`}>
@@ -1067,7 +1068,7 @@ export default function EthArenaPage() {
               </div>
             </div>
           )}
-          {renderedPages.length > 0 && selectionConfirmed && (
+          {pdfUploaded && selectionConfirmed && (
             <div className="mt-8 flex w-full flex-col gap-6 lg:flex-row">
               <div className="flex w-full flex-col gap-5 rounded-2xl border border-neutral-800 bg-black/30 p-5 shadow-[0_0_25px_rgba(239,68,68,0.2)] lg:w-1/2">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-800/70 pb-3 text-sm text-neutral-300">
@@ -1255,9 +1256,6 @@ export default function EthArenaPage() {
             </div>
           )}
         </div>
-      </div>
-      <div className="pointer-events-none fixed inset-x-0 bottom-6 z-20 flex justify-center px-4">
-        <TeamBanner className="pointer-events-auto w-full max-w-6xl" />
       </div>
     </div>
   );
