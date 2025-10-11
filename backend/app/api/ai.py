@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, UploadFile
 from pydantic import BaseModel, Field
+from ..db import question, answer
 from .. import ai
 from ..schemas import AnswerResponse, QuestionResponse, AnswerCreate, FeedbackResponse
 from ..schemas.answer import AnswerType
@@ -11,12 +12,21 @@ router = APIRouter(prefix="/question", tags=["question"])
 
 
 @router.post("/generate", response_model=list[QuestionResponse])
-async def generate_question(file: UploadFile) -> list[QuestionResponse]:
+async def generate_question(file: UploadFile, user_id: str) -> list[QuestionResponse]:
     if file.content_type not in ["application/pdf", "image/png", "image/jpeg"]:
         raise HTTPException(status_code=400, detail="Unsupported file type")
 
     content = await file.read()
-    questions = await ai.extract_question_from_file(content, mime_type="image/png")
+    questions = await ai.extract_question_from_file(
+        content, mime_type=file.content_type
+    )
+
+    try:
+        _ = await question.create_question(question=questions[0], user_id=user_id)
+    except Exception as e:
+        raise HTTPException(
+            status_code=500, detail=f"Failed to create question: {str(e)}"
+        )
 
     # If ai.extract_questions_from_file returns a list of QuestionResponse, return it directly
     if questions:
@@ -52,7 +62,11 @@ class CheckRequest(BaseModel):
 
 
 @router.post("/check", response_model=bool)
-async def check_answer(request: CheckRequest):
+async def check_answer(userID: str, request: CheckRequest):
+    try:
+        _ = await answer.create_answer(request.userAnswer, request.questionId, userID)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail="Failed to create answer") from e
     try:
         return await ai.check_answer(str(request.questionId), request.userAnswer)
     except KeyError as e:

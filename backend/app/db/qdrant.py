@@ -65,6 +65,7 @@ def get_questions_by_id(ids: list[str]):
 
 
 def delete_question_by_id(ids: list[str]):
-    client.delete(
-        collection_name=COLLECTION_NAME, points_selector=PointIdsList(points=ids)
+    _ = client.delete(
+        collection_name=COLLECTION_NAME,
+        points_selector=PointIdsList(points=[str(i) for i in ids]),
     )

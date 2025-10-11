@@ -26,6 +26,7 @@ import {
 } from "@/lib/services/questionsService";
 import { cn } from "@/lib/utils";
 
+// Configure PDF.js worker - using local copy from public directory
 GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
 type SelectionRect = {

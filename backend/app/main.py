@@ -4,16 +4,19 @@ from contextlib import asynccontextmanager
 
 from .api import routers
 from .config import app_settings
-from .db import initialize as initialize_db, close as close_db
+from .db.qdrant import initialize as initialize_db, close as close_db
+from .db.pg import init_pg_db, close_pg_db
+
 from .ai import client
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     initialize_db()
+    await init_pg_db()
     yield
-    close_db()
-    await client.aclose()
+    close_pg_db()
+    await close_pg_db()
 
 
 app = FastAPI(

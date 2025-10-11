@@ -13,7 +13,7 @@ DB_CONFIG = {
 conn: asyncpg.Connection | None = None
 
 
-async def init_db() -> None:
+async def init_pg_db() -> None:
     global conn
     if conn is None:
         conn = await asyncpg.connect(
@@ -25,7 +25,7 @@ async def init_db() -> None:
         )
 
 
-async def close_db():
+async def close_pg_db():
     global conn
     if conn is not None:
         await conn.close()
