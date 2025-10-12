@@ -2,6 +2,7 @@ from uuid import UUID, uuid4
 from pydantic import BaseModel, Field
 
 from .answer import AnswerResponse, AnswerType
+from typing import Any
 
 
 class QuestionResponse(BaseModel):
@@ -21,3 +22,64 @@ class QuestionResponse(BaseModel):
         description="Optional answer in JSON format",  # Made it optional in case we want to disagregate question generation and answering
     )
     # authorID: str = Field(..., description="ID of the author")
+
+    @staticmethod
+    def from_qdrant_payload(payload: dict[str, Any]) -> "QuestionResponse":
+        """
+        Transform Qdrant payload into QuestionResponse schema.
+
+        Args:
+            payload: The payload dictionary from Qdrant point
+
+        Returns:
+            Validated QuestionResponse instance
+        """
+        # Map question_type to AnswerType
+        type_mapping = {
+            "open_ended": AnswerType.OPENENDED,
+            "multiple_choice": AnswerType.MULTIPLECHOICE,
+            "true_false": AnswerType.TRUEFALSE,
+            "numerical": AnswerType.NUMERIC,
+        }
+
+        # Extract the question text
+        question_json = payload.get("question_json", {})
+        if isinstance(question_json, dict):
+            question_text = str(question_json.get("text", ""))
+        else:
+            question_text = ""
+
+        # Determine answer type
+        raw_question_type = payload.get("question_type", "open_ended")
+        question_type = str(raw_question_type)
+        answer_type = type_mapping.get(question_type, AnswerType.OPENENDED)
+
+        # Build AnswerResponse if validated_answer exists
+        answer_response = None
+        if payload.get("validated_answer") and payload.get("final_answer_text"):
+            answer_response = AnswerResponse(
+                id=uuid4(), value=str(payload.get("final_answer_text", ""))
+            )
+
+        # Extract and validate ID
+        question_id_raw = None
+        if isinstance(question_json, dict):
+            question_id_raw = question_json.get("id")
+
+        if question_id_raw:
+            try:
+                question_id = UUID(str(question_id_raw))
+            except (ValueError, TypeError):
+                question_id = uuid4()
+        else:
+            question_id = uuid4()
+
+        # Create QuestionResponse
+        return QuestionResponse(
+            id=question_id,
+            question=question_text,
+            aiGen=False,  # These appear to be human-authored questions
+            answerType=answer_type,
+            answerOptions=None,  # Add logic if your data has options
+            answer=answer_response,
+        )

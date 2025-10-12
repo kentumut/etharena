@@ -934,7 +934,7 @@ export default function EthArenaPage() {
         {pdfUploaded && !selectionConfirmed && (
           <div className="flex-1 flex flex-col mt-8 overflow-hidden">
             <div className="flex-1 flex gap-6 justify-center overflow-hidden">
-              <div className="overflow-hidden relative w-[48%]">
+              <div className="relative w-[48%] rounded-b-xl overflow-hidden">
                 {/* Fixed X button - outside scrollable area */}
                 <div
                   className="absolute top-3 right-3 z-50"
@@ -944,7 +944,7 @@ export default function EthArenaPage() {
                 </div>
 
                 {/* Fixed zoom controls - outside scrollable area */}
-                <div className="right-1/2 bottom-1/2 z-50 flex items-center gap-1 rounded-full border border-neutral-700 bg-neutral-900/70 px-3 py-1 text-[10px] uppercase tracking-[0.35em] text-neutral-300">
+                <div className=" z-50 flex w-full items-center gap-1 px-3 py-1 text-[10px] uppercase tracking-[0.35em] text-neutral-300 bg-black/40 rounded-t-xl">
                   <Button
                     type="button"
                     size="sm"
@@ -980,7 +980,7 @@ export default function EthArenaPage() {
 
                 <div
                   ref={pdfContainerRef}
-                  className="relative flex flex-col bg-black/40 overflow-y-auto h-full rounded-sm"
+                  className="relative flex flex-col bg-black/40 overflow-hidden overflow-y-auto h-full rounded-b-xl rounded-t-none"
                   onWheel={handleWheelZoom}
                 >
                   <div
