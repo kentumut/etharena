@@ -47,10 +47,16 @@ def get_questions(
     if ignore_ids:
         results = [point for point in results if point.id not in ignore_ids]
 
-    return [
-        (QuestionResponse.model_validate(point.payload), point.score)
-        for point in results
-    ]
+    try:
+        return [
+            (QuestionResponse.from_qdrant_payload(point.payload or {}), point.score)
+            for point in results
+        ]
+    except:
+        return [
+            (QuestionResponse.model_validate(point.payload), point.score)
+            for point in results
+        ]
 
 
 def put_questions(questions: list[QuestionResponse], embeddings: list[list[float]]):
