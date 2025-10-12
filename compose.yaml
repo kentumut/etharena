@@ -32,7 +32,7 @@ services:
     env_file:
       - .env
     environment:
-      - NEXT_PUBLIC_BACKEND_URL=http://backend:8000
+      - NEXT_PUBLIC_BACKEND_URL=${BACKEND_URL}
     volumes:
       - ./frontend/app:/app/app
       - ./frontend/components:/app/components

@@ -3,7 +3,7 @@ from pydantic_settings import BaseSettings
 
 class AppSettings(BaseSettings):
     production: bool = False
-    frontendUrl: str = "http://localhost:3000"  # Should match the
+    frontend_url: str = "http://localhost:3000"  # Should match the
 
 
 class EmbeddingSettings(BaseSettings):
