@@ -974,7 +974,7 @@ export default function EthArenaPage() {
                     onClick={() => zoomTo(1)}
                     className="h-6 px-2 hover:text-red-500 !bg-transparent !hover:bg-transparent transition-colors duration-300 text-[16px] tracking-[0.2em]"
                   >
-                    reset
+                    RESET
                   </Button>
                 </div>
 

@@ -33,8 +33,9 @@ export function TeamBanner({
         <div
           className="flex min-w-max items-center gap-6 py-3 text-xs uppercase tracking-[0.4em] text-neutral-300 animate-marquee"
           style={{
-            animationDuration: "32s",
+            animationDuration: "80s",
             animationIterationCount: "infinite",
+            animationTimingFunction: "linear",
           }}
         >
           {marqueeItems.map((member, index) => (
