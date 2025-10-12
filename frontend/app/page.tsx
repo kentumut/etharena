@@ -12,7 +12,7 @@ import { geist } from "@/lib/fonts"
 export default function Home() {
   const [isScrolled, setIsScrolled] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
-
+  useGreeting()
   useEffect(() => {
     const root = window.document.documentElement
     root.classList.remove("light", "system")

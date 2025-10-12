@@ -36,6 +36,8 @@ import {
 } from "@/lib/services/questionsService";
 import { cn } from "@/lib/utils";
 
+import { useGreeting } from "@/hooks/use-greeting";
+
 // Configure PDF.js worker - using local copy from public directory
 GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
@@ -59,6 +61,7 @@ const pageSpacing = 32;
 const renderScale = 1.5;
 
 export default function EthArenaPage() {
+  const { greeting, isLoading: isGreetingLoading } = useGreeting()
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [pdfName, setPdfName] = useState<string | null>(null);
@@ -86,12 +89,6 @@ export default function EthArenaPage() {
   const [multiChoiceSelections, setMultiChoiceSelections] = useState<number[]>(
     [],
   );
-  const [username, setUsername] = useState<string>("");
-  const greeting = useMemo(() => {
-    return username === ""
-      ? "What are you doing here?"
-      : `Welcome back, ${username}!`;
-  }, [username]);
   const resetPdfState = useCallback(() => {
     setRenderedPages([]);
     setSelections([]);
@@ -658,19 +655,6 @@ export default function EthArenaPage() {
   }, [handleConfirmSelections, renderedPages.length, selections.length]);
 
   useEffect(() => {
-    const fetchUserName = async () => {
-      try {
-        const user = await apiClient.fetchJson<{
-          id: string;
-          name: string;
-        } | null>("/auth/me");
-        if (user) setUsername(user.name);
-      } catch {}
-    };
-    void fetchUserName();
-  }, []);
-
-  useEffect(() => {
     if (selectionConfirmed && selections.length === 0) {
       setSelectionConfirmed(false);
       setQuestionData(null);
@@ -878,7 +862,7 @@ export default function EthArenaPage() {
           </span>
         </Link>
         <div className="fixed top-6 right-6 z-20 text-red-600 font-bold">
-          {greeting}
+          {isGreetingLoading ? "Loading..." : greeting}
         </div>
 
         {!pdfUploaded && (
@@ -1307,13 +1291,13 @@ export default function EthArenaPage() {
                 className={
                   renderAnswerInput() !== null
                     ? cn(
-                        "rounded-xl border p-4",
-                        isAnswerCorrect === true
-                          ? "border-green-500/80 bg-neutral-950/80"
-                          : isAnswerCorrect === false
-                            ? "border-red-500/80 bg-neutral-950/80"
-                            : "border-neutral-800 bg-neutral-950/80",
-                      )
+                      "rounded-xl border p-4",
+                      isAnswerCorrect === true
+                        ? "border-green-500/80 bg-neutral-950/80"
+                        : isAnswerCorrect === false
+                          ? "border-red-500/80 bg-neutral-950/80"
+                          : "border-neutral-800 bg-neutral-950/80",
+                    )
                     : ""
                 }
               >
@@ -1363,15 +1347,6 @@ export default function EthArenaPage() {
                       >
                         {isLoadingHint ? "Generating…" : "Give me a hint"}
                       </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={isCheckingAnswer || !isAnswerAvailable}
-                        onClick={handleCheckAnswer}
-                        className="border border-neutral-700 bg-neutral-900 text-neutral-100 hover:bg-neutral-800 disabled:opacity-70"
-                      >
-                        {isCheckingAnswer ? "Checking…" : "Check my answer"}
-                      </Button>
                     </div>
                     <Button
                       type="button"
@@ -1382,6 +1357,15 @@ export default function EthArenaPage() {
                       {showSolution
                         ? "Hide the solution"
                         : "Show me the solution"}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={isCheckingAnswer || !isAnswerAvailable}
+                      onClick={handleCheckAnswer}
+                      className="border border-neutral-700 bg-neutral-900 text-neutral-100 hover:bg-neutral-800 disabled:opacity-70"
+                    >
+                      {isCheckingAnswer ? "Checking…" : "Check my answer"}
                     </Button>
                     {isBoolean(isAnswerCorrect) && (
                       // Show feedback button if answer was checked
