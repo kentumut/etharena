@@ -1352,36 +1352,39 @@ export default function EthArenaPage() {
                       >
                         {isLoadingHint ? "Generating…" : "Give me a hint"}
                       </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={handleToggleSolution}
+                        className="border border-red-500/60 bg-red-600/80 text-neutral-50 hover:bg-red-500"
+                      >
+                        {showSolution
+                          ? "Hide the solution"
+                          : "Show me the solution"}
+                      </Button>
                     </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={handleToggleSolution}
-                      className="border border-red-500/60 bg-red-600/80 text-neutral-50 hover:bg-red-500"
-                    >
-                      {showSolution
-                        ? "Hide the solution"
-                        : "Show me the solution"}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={isCheckingAnswer || !isAnswerAvailable}
-                      onClick={handleCheckAnswer}
-                      className="border border-neutral-700 bg-neutral-900 text-neutral-100 hover:bg-neutral-800 disabled:opacity-70"
-                    >
-                      {isCheckingAnswer ? "Checking…" : "Check my answer"}
-                    </Button>
-                    {isBoolean(isAnswerCorrect) && (
-                      // Show feedback button if answer was checked
-                      <FeedbackDialog
-                        question={questionData}
-                        userAnswer={{
-                          id: questionData.answer?.id || "",
-                          value: getUserAnswer(),
-                        }}
-                      />
-                    )}
+                    <div className="flex flex-row gap-2">
+
+                      {isBoolean(isAnswerCorrect) && (
+                        // Show feedback button if answer was checked
+                        <FeedbackDialog
+                          question={questionData}
+                          userAnswer={{
+                            id: questionData.answer?.id || "",
+                            value: getUserAnswer(),
+                          }}
+                        />
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={isCheckingAnswer || !isAnswerAvailable}
+                        onClick={handleCheckAnswer}
+                        className="border border-neutral-700 bg-neutral-900 text-neutral-100 hover:bg-neutral-800 disabled:opacity-70"
+                      >
+                        {isCheckingAnswer ? "Checking…" : "Check my answer"}
+                      </Button>
+                    </div>
                   </div>
                 </div>
               )}

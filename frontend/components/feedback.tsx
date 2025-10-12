@@ -45,7 +45,7 @@ export function FeedbackDialog({ question, userAnswer }: { question: Question, u
     }, [isOpen, question.id, userAnswer.value, currentCacheKey, feedbackData]);
 
     return (
-        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <Dialog open={isOpen} onOpenChange={setIsOpen} >
             <DialogTrigger asChild>
                 <Button
                     type="button"
@@ -56,7 +56,7 @@ export function FeedbackDialog({ question, userAnswer }: { question: Question, u
                     View Detailed Feedback
                 </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto bg-neutral-950 border-neutral-800 text-neutral-100">
+            <DialogContent className="max-h-4/5 overflow-y-hidden bg-neutral-950 border-neutral-800 text-neutral-100">
                 <DialogHeader>
                     <DialogTitle className="text-xl font-semibold text-red-300">
                         Detailed Feedback
@@ -65,11 +65,12 @@ export function FeedbackDialog({ question, userAnswer }: { question: Question, u
                         Review your answer and receive AI-powered feedback
                     </DialogDescription>
                 </DialogHeader>
+                <div className="flex flex-row grow max-w-4/5" />
+                <div className="flex flex-col space-y-6 mt-4 overflow-y-auto w-full h-full">
 
-                <div className="space-y-6 mt-4">
                     {/* Question Section */}
                     <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-4">
-                        <h3 className="text-xs uppercase tracking-[0.3em] text-neutral-400 mb-2">
+                        <h3 className="text-xs uppercase tracking-[0.2em] text-neutral-400 mb-2">
                             Question
                         </h3>
                         <div className="text-sm text-neutral-100">
@@ -79,25 +80,25 @@ export function FeedbackDialog({ question, userAnswer }: { question: Question, u
 
                     {/* Your Answer Section */}
                     <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-4">
-                        <h3 className="text-xs uppercase tracking-[0.3em] text-neutral-400 mb-2">
+                        <h3 className="text-xs uppercase tracking-[0.2em] text-neutral-400 mb-2">
                             Your Answer
                         </h3>
-                        <div className="text-sm text-neutral-100 whitespace-pre-wrap">
+                        <div className="text-sm text-neutral-100 whitespace-pre-wrap mb-4">
                             {userAnswer.value || "No answer provided"}
                         </div>
-                    </div>
 
-                    {/* Correct Answer Section (if available) */}
-                    {question.answer?.value && (
-                        <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-4">
-                            <h3 className="text-xs uppercase tracking-[0.3em] text-neutral-400 mb-2">
-                                Correct Answer
-                            </h3>
-                            <div className="text-sm text-neutral-100 whitespace-pre-wrap">
-                                {question.answer.value}
-                            </div>
-                        </div>
-                    )}
+                        {/* Correct Answer Section (if available) */}
+                        {question.answer?.value && (
+                            <>
+                                <h3 className="text-xs uppercase tracking-[0.2em] text-neutral-400 mb-2">
+                                    Correct Answer
+                                </h3>
+                                <div className="text-sm text-neutral-100 whitespace-pre-wrap">
+                                    {question.answer.value}
+                                </div>
+                            </>
+                        )}
+                    </div>
 
                     {/* Feedback Section */}
                     {isLoading && (
@@ -115,7 +116,7 @@ export function FeedbackDialog({ question, userAnswer }: { question: Question, u
 
                     {!isLoading && !error && feedbackData && (
                         <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-4 space-y-4">
-                            <h3 className="text-xs uppercase tracking-[0.3em] text-red-300 mb-3">
+                            <h3 className="text-xs uppercase tracking-[0.2em] text-red-300 mb-3">
                                 AI Feedback
                             </h3>
 
