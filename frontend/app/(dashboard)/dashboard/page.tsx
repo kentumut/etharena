@@ -103,10 +103,15 @@ export default function EthArenaPage() {
     resetAnswerFeedback();
   }, []);
 
+  const [editorContent, setEditorContent] = useState("");
+
   const editor = useEditor({
     extensions: [StarterKit],
     content: "",
     immediatelyRender: false,
+    onUpdate: ({ editor }) => {
+      setEditorContent(editor.getText());
+    },
   });
   const currentAnswerType = questionData?.answerType ?? AnswerType.OPENENDED;
   const multiChoiceOptions = useMemo(() => {
@@ -495,11 +500,11 @@ export default function EthArenaPage() {
       }
       case AnswerType.OPENENDED:
       default:
-        return editor?.getText().trim() ?? "";
+        return editorContent.trim();
     }
   }, [
     currentAnswerType,
-    editor,
+    editorContent,
     multiChoiceSelections,
     numericAnswer,
     trueFalseAnswer,
