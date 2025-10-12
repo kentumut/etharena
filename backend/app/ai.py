@@ -504,4 +504,7 @@ async def generate_feedback(
             "response_schema": FeedbackResponse,
         },
     )
-    return FeedbackResponse.model_validate(response.model_dump())
+    if response.text is None:
+        raise RuntimeError("AI response is empty")
+
+    return FeedbackResponse.model_validate_json(response.text)
