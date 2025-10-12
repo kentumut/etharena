@@ -1,0 +1,171 @@
+// ? Likely will struggle with field sizes/overflows
+
+import { LatexRenderer } from "@/components/LatexRenderer";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { type Feedback, getFeedback, type Question, type QuestionAnswer } from "@/lib/services/questionsService";
+import { Loader2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+
+export function FeedbackDialog({ question, userAnswer }: { question: Question, userAnswer: QuestionAnswer }) {
+    const [feedbackData, setFeedbackData] = useState<Feedback | null>(null);
+    const [isOpen, setIsOpen] = useState(false);
+    const [isLoading, setIsLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    // Cache key to prevent unnecessary refetches
+    const cacheKeyRef = useRef<string>("");
+    const currentCacheKey = `${question.id}-${userAnswer.value}`;
+
+    useEffect(() => {
+        // Fetch if dialog is open, cache key changed and no feedback data yet, not loading already, and the answer is non-empty
+        if (!isOpen || isLoading) return;
+        if (userAnswer.value.trim() === "" || (cacheKeyRef.current === currentCacheKey && feedbackData)) return;
+        if (userAnswer.value.trim() === "") return;
+
+        const fetchFeedback = async () => {
+            setIsLoading(true);
+            setError(null);
+            try {
+                const data = await getFeedback({
+                    questionId: question.id,
+                    userAnswer: userAnswer.value
+                });
+                setFeedbackData(data);
+                cacheKeyRef.current = currentCacheKey;
+            } catch (err) {
+                console.error("Failed to fetch feedback:", err);
+                setError("Failed to load feedback. Please try again.");
+            } finally {
+                setIsLoading(false);
+            }
+        };
+
+        fetchFeedback();
+    }, [isOpen, question.id, userAnswer.value, currentCacheKey, feedbackData]);
+
+    return (
+        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>
+                <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="border border-neutral-700 bg-neutral-900 text-neutral-100 hover:bg-neutral-800"
+                >
+                    View Detailed Feedback
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto bg-neutral-950 border-neutral-800 text-neutral-100">
+                <DialogHeader>
+                    <DialogTitle className="text-xl font-semibold text-red-300">
+                        Detailed Feedback
+                    </DialogTitle>
+                    <DialogDescription className="text-neutral-400">
+                        Review your answer and receive AI-powered feedback
+                    </DialogDescription>
+                </DialogHeader>
+
+                <div className="space-y-6 mt-4">
+                    {/* Question Section */}
+                    <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-4">
+                        <h3 className="text-xs uppercase tracking-[0.3em] text-neutral-400 mb-2">
+                            Question
+                        </h3>
+                        <div className="text-sm text-neutral-100">
+                            <LatexRenderer question={question.question} />
+                        </div>
+                    </div>
+
+                    {/* Your Answer Section */}
+                    <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-4">
+                        <h3 className="text-xs uppercase tracking-[0.3em] text-neutral-400 mb-2">
+                            Your Answer
+                        </h3>
+                        <div className="text-sm text-neutral-100 whitespace-pre-wrap">
+                            {userAnswer.value || "No answer provided"}
+                        </div>
+                    </div>
+
+                    {/* Correct Answer Section (if available) */}
+                    {question.answer?.value && (
+                        <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-4">
+                            <h3 className="text-xs uppercase tracking-[0.3em] text-neutral-400 mb-2">
+                                Correct Answer
+                            </h3>
+                            <div className="text-sm text-neutral-100 whitespace-pre-wrap">
+                                {question.answer.value}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Feedback Section */}
+                    {isLoading && (
+                        <div className="flex items-center justify-center py-8">
+                            <Loader2 className="w-8 h-8 animate-spin text-red-400" />
+                            <span className="ml-3 text-neutral-400">Loading feedback...</span>
+                        </div>
+                    )}
+
+                    {error && (
+                        <div className="rounded-lg border border-red-500/50 bg-red-900/20 p-4">
+                            <p className="text-sm text-red-300">{error}</p>
+                        </div>
+                    )}
+
+                    {!isLoading && !error && feedbackData && (
+                        <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-4 space-y-4">
+                            <h3 className="text-xs uppercase tracking-[0.3em] text-red-300 mb-3">
+                                AI Feedback
+                            </h3>
+
+                            {/* Comparison Result */}
+                            <div>
+                                <h4 className="text-xs font-semibold text-neutral-400 mb-1">
+                                    Assessment:
+                                </h4>
+                                <p className="text-sm text-neutral-100">
+                                    {feedbackData.comparisonResult}
+                                </p>
+                            </div>
+
+                            {/* Justification */}
+                            <div>
+                                <h4 className="text-xs font-semibold text-neutral-400 mb-1">
+                                    Justification:
+                                </h4>
+                                <p className="text-sm text-neutral-100">
+                                    {feedbackData.justification}
+                                </p>
+                            </div>
+
+                            {/* Consistent Statements */}
+                            {feedbackData.consistentStatements && (
+                                <div>
+                                    <h4 className="text-xs font-semibold text-green-400 mb-1">
+                                        ✓ Consistent Statements:
+                                    </h4>
+                                    <p className="text-sm text-neutral-100">
+                                        {feedbackData.consistentStatements}
+                                    </p>
+                                </div>
+                            )}
+
+                            {/* Inconsistent Statements */}
+                            {feedbackData.inconsistentStatements && (
+                                <div>
+                                    <h4 className="text-xs font-semibold text-red-400 mb-1">
+                                        ✗ Inconsistent Statements:
+                                    </h4>
+                                    <p className="text-sm text-neutral-100">
+                                        {feedbackData.inconsistentStatements}
+                                    </p>
+                                </div>
+                            )}
+                        </div>
+                    )}
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+}

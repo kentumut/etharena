@@ -2,15 +2,16 @@
 
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { isBoolean, throttle } from "lodash";
 import { MinusIcon, PlusIcon, Upload, X } from "lucide-react";
 import Link from "next/link";
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
 import type { ChangeEvent, DragEvent, MouseEvent, WheelEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { throttle } from "lodash";
 
 import { LatexRenderer } from "@/components/LatexRenderer";
+import { FeedbackDialog } from "@/components/feedback";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -22,9 +23,7 @@ import {
   checkAnswer,
   generateQuestion,
   getHint,
-  getFeedback,
   type Question,
-  type Feedback,
 } from "@/lib/services/questionsService";
 import { cn } from "@/lib/utils";
 
@@ -82,11 +81,6 @@ export default function EthArenaPage() {
   const greeting = useMemo(() => {
     return username === "" ? "What are you doing here?" : `Welcome back, ${username}!`;
   }, [username]);
-
-  const [feedbackData, setFeedbackData] = useState<Feedback | null>(null);
-  const [isLoadingFeedback, setIsLoadingFeedback] = useState(false);
-  const [showFeedback, setShowFeedback] = useState(false);
-
   const resetPdfState = useCallback(() => {
     setRenderedPages([]);
     setSelections([]);
@@ -455,8 +449,6 @@ export default function EthArenaPage() {
   const resetAnswerFeedback = useCallback(() => {
     setIsAnswerCorrect(null);
     setShowSolution(false);
-    setFeedbackData(null);
-    setIsLoadingFeedback(false);
   }, []);
 
   const handleClearSelections = useCallback(() => {
@@ -509,7 +501,7 @@ export default function EthArenaPage() {
     multiChoiceOptions,
   ]);
 
-  const isAnswerReady = useMemo(() => {
+  const isAnswerAvailable = useMemo(() => {
     if (!questionData) return false;
     const userAnswer = getUserAnswer();
     return userAnswer.trim().length > 0;
@@ -533,21 +525,20 @@ export default function EthArenaPage() {
       setIsAnswerCorrect(result);
       setShowSolution(false);
 
-      // Get feedback for open-ended questions
-      if (questionData.answerType === AnswerType.OPENENDED) {
-        setIsLoadingFeedback(true);
-        try {
-          const feedback = await getFeedback({
-            questionId: questionData.id,
-            userAnswer,
-          });
-          setFeedbackData(feedback);
-        } catch (error) {
-          console.error("Failed to get feedback:", error);
-        } finally {
-          setIsLoadingFeedback(false);
-        }
-      }
+      // TODO: Call feedback generator and cache result
+      // // Get feedback for open-ended questions
+      // if (questionData.answerType === AnswerType.OPENENDED) {
+      //   try {
+      //     const feedback = await getFeedback({
+      //       questionId: questionData.id,
+      //       userAnswer,
+      //     });
+      //     setFeedbackData(feedback);
+      //   } catch (error) {
+      //     console.error("Failed to get feedback:", error);
+      //   } finally {
+      //   }
+      // }
     } finally {
       setIsCheckingAnswer(false);
     }
@@ -1233,11 +1224,11 @@ export default function EthArenaPage() {
                         <p className={`${geist.className} mt-1 text-sm text-neutral-100`}>{hints[hints.length - 1]}</p>
                       </div>
                     )}
-                    <div className="mt-3 flex items-center gap-3">
+                    <div className="mt-3 flex items-center gap-3 flex-wrap">
                       <Button
                         type="button"
                         size="sm"
-                        disabled={isCheckingAnswer || !isAnswerReady}
+                        disabled={isCheckingAnswer || !isAnswerAvailable}
                         onClick={handleCheckAnswer}
                         className="border border-neutral-700 bg-neutral-900 text-neutral-100 hover:bg-neutral-800 disabled:opacity-70"
                       >
@@ -1251,73 +1242,16 @@ export default function EthArenaPage() {
                       >
                         {showSolution ? "Hide the solution" : "Show me the solution."}
                       </Button>
+                      {isBoolean(isAnswerCorrect) && (
+                        // Show feedback button if answer was checked
+                        <FeedbackDialog
+                          question={questionData}
+                          userAnswer={{ id: questionData.answer?.id || "", value: getUserAnswer() }}
+                        />
+                      )}
                     </div>
                   </div>
                 )}
-                {feedbackData &&
-                  questionData?.answerType === AnswerType.OPENENDED && (
-                    <div className="mt-3 rounded-xl border border-neutral-800 bg-neutral-900/70 p-4 text-left space-y-3">
-                      <p
-                        className={`${geist.className} text-xs uppercase tracking-[0.3em] text-red-300`}
-                      >
-                        AI Feedback
-                      </p>
-                      <div className="space-y-2">
-                        <div>
-                          <p
-                            className={`${geist.className} text-xs font-semibold text-neutral-400`}
-                          >
-                            Assessment:
-                          </p>
-                          <p
-                            className={`${geist.className} text-sm text-neutral-100`}
-                          >
-                            {feedbackData.comparisonResult}
-                          </p>
-                        </div>
-                        <div>
-                          <p
-                            className={`${geist.className} text-xs font-semibold text-neutral-400`}
-                          >
-                            Justification:
-                          </p>
-                          <p
-                            className={`${geist.className} text-sm text-neutral-100`}
-                          >
-                            {feedbackData.justification}
-                          </p>
-                        </div>
-                        {feedbackData.consistentStatements && (
-                          <div>
-                            <p
-                              className={`${geist.className} text-xs font-semibold text-green-400`}
-                            >
-                              Consistent Statements:
-                            </p>
-                            <p
-                              className={`${geist.className} text-sm text-neutral-100`}
-                            >
-                              {feedbackData.consistentStatements}
-                            </p>
-                          </div>
-                        )}
-                        {feedbackData.inconsistentStatements && (
-                          <div>
-                            <p
-                              className={`${geist.className} text-xs font-semibold text-red-400`}
-                            >
-                              Inconsistent Statements:
-                            </p>
-                            <p
-                              className={`${geist.className} text-sm text-neutral-100`}
-                            >
-                              {feedbackData.inconsistentStatements}
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  )}
               </div>
               <div
                 className={cn(
