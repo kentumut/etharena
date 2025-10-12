@@ -24,8 +24,7 @@ import {
   getHint,
   getFeedback,
   type Question,
-  type FeedbackResponse,
-  AnswerType,
+  type Feedback,
 } from "@/lib/services/questionsService";
 import { cn } from "@/lib/utils";
 
@@ -83,6 +82,10 @@ export default function EthArenaPage() {
   const greeting = useMemo(() => {
     return username === "" ? "What are you doing here?" : `Welcome back, ${username}!`;
   }, [username]);
+
+  const [feedbackData, setFeedbackData] = useState<Feedback | null>(null);
+  const [isLoadingFeedback, setIsLoadingFeedback] = useState(false);
+  const [showFeedback, setShowFeedback] = useState(false);
 
   const resetPdfState = useCallback(() => {
     setRenderedPages([]);
@@ -1269,7 +1272,7 @@ export default function EthArenaPage() {
                           <p
                             className={`${geist.className} text-sm text-neutral-100`}
                           >
-                            {feedbackData.comparison_result}
+                            {feedbackData.comparisonResult}
                           </p>
                         </div>
                         <div>
@@ -1284,7 +1287,7 @@ export default function EthArenaPage() {
                             {feedbackData.justification}
                           </p>
                         </div>
-                        {feedbackData.consistent_statements && (
+                        {feedbackData.consistentStatements && (
                           <div>
                             <p
                               className={`${geist.className} text-xs font-semibold text-green-400`}
@@ -1294,11 +1297,11 @@ export default function EthArenaPage() {
                             <p
                               className={`${geist.className} text-sm text-neutral-100`}
                             >
-                              {feedbackData.consistent_statements}
+                              {feedbackData.consistentStatements}
                             </p>
                           </div>
                         )}
-                        {feedbackData.inconsistent_statements && (
+                        {feedbackData.inconsistentStatements && (
                           <div>
                             <p
                               className={`${geist.className} text-xs font-semibold text-red-400`}
@@ -1308,7 +1311,7 @@ export default function EthArenaPage() {
                             <p
                               className={`${geist.className} text-sm text-neutral-100`}
                             >
-                              {feedbackData.inconsistent_statements}
+                              {feedbackData.inconsistentStatements}
                             </p>
                           </div>
                         )}

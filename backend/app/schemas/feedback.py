@@ -8,6 +8,7 @@ class FeedbackResponse(BaseModel):
         ...,
         description="Result of comparing user's answer with correct answer",
         min_length=1,
+        alias="comparisonResult",
     )
     justification: str = Field(
         ...,
@@ -15,10 +16,14 @@ class FeedbackResponse(BaseModel):
         min_length=1,
     )
     consistent_statements: str = Field(
-        ..., description="Statements that are consistent between answers", min_length=1
+        ...,
+        description="Statements that are consistent between answers",
+        min_length=1,
+        alias="consistentStatements",
     )
     inconsistent_statements: str = Field(
         ...,
         description="Statements that are inconsistent between answers",
         min_length=1,
+        alias="inconsistentStatements",
     )
