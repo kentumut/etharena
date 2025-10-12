@@ -1,18 +1,18 @@
 "use client"
-import Link from "next/link"
-import { useState, useEffect } from "react"
-import Hero from "@/components/home/hero"
-import Features from "@/components/features"
-import { TestimonialsSection } from "@/components/testimonials"
-import { NewReleasePromo } from "@/components/new-release-promo"
 import { FAQSection } from "@/components/faq-section"
+import Features from "@/components/features"
+import Hero from "@/components/home/hero"
 import { StickyFooter } from "@/components/sticky-footer"
+import { TestimonialsSection } from "@/components/testimonials"
+import { useGreeting } from "@/hooks/use-greeting"
 import { geist } from "@/lib/fonts"
+import Link from "next/link"
+import { useEffect, useState } from "react"
 
 export default function Home() {
   const [isScrolled, setIsScrolled] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
-
+  useGreeting()
   useEffect(() => {
     const root = window.document.documentElement
     root.classList.remove("light", "system")
