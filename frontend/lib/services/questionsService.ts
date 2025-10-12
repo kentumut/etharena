@@ -24,11 +24,11 @@ export interface Question {
   authorID: string;
 }
 
-export interface FeedbackResponse {
-  comparison_result: string;
+export interface Feedback {
+  comparisonResult: string;
   justification: string;
-  consistent_statements: string;
-  inconsistent_statements: string;
+  consistentStatements: string;
+  inconsistentStatements: string;
 }
 
 const mockQuestions = [
@@ -111,8 +111,8 @@ export async function generateQuestion({
     source instanceof File
       ? source
       : new File([source], filename ?? "selection.png", {
-          type: source.type || "image/png",
-        });
+        type: source.type || "image/png",
+      });
 
   console.log("File to send :", fileToSend.size);
   console.log("File to send type :", fileToSend.type);
@@ -143,10 +143,10 @@ function normalizeAnswer(value: string | undefined | null): string {
 
 const mockHints: Record<string, string> = IS_TEST
   ? {
-      [mockQuestions[0].id]: "Average the three class fractions as decimals.",
-      [mockQuestions[1].id]: "Simplify 2/4 first before deciding True/False.",
-      [mockQuestions[2].id]: "Consider symmetry and evenly spaced numbers.",
-    }
+    [mockQuestions[0].id]: "Average the three class fractions as decimals.",
+    [mockQuestions[1].id]: "Simplify 2/4 first before deciding True/False.",
+    [mockQuestions[2].id]: "Consider symmetry and evenly spaced numbers.",
+  }
   : {};
 
 export async function getHint(params: {
@@ -225,9 +225,9 @@ export async function checkAnswer(params: {
 export async function getFeedback(params: {
   questionId: string;
   userAnswer: string;
-}): Promise<FeedbackResponse> {
+}): Promise<Feedback> {
   const { questionId, userAnswer } = params;
-  return apiClient.fetchJson<FeedbackResponse>("/question/feedback", {
+  return apiClient.fetchJson<Feedback>("/question/feedback", {
     method: "POST",
     body: JSON.stringify({ questionId, userAnswer: { value: userAnswer } }),
     headers: { "Content-Type": "application/json" },
