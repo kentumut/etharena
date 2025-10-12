@@ -1,8 +1,8 @@
 "use client"
 
+import { AnimatePresence, motion } from "framer-motion"
+import { Minus, Plus } from "lucide-react"
 import { useState } from "react"
-import { Plus, Minus } from "lucide-react"
-import { motion, AnimatePresence } from "framer-motion"
 
 export function FAQSection() {
   const [openItems, setOpenItems] = useState<number[]>([])
@@ -13,10 +13,20 @@ export function FAQSection() {
 
   const faqs = [
     {
-      question: "What is ETH Arena exactly?",
+      question: "How does the question generation work?",
       answer:
-        ",",
-    }
+        "Simply upload your PDF (textbook, past exam, notes), select the area containing a question, and our AI will analyze it and generate similar practice questions",
+    },
+    {
+      question: "Can I get hints without seeing the full solution?",
+      answer:
+        "Absolutely! Our hint system is designed to guide you step-by-step. You can request progressive hints that give you just enough information to work through the problem yourself",
+    },
+    {
+      question: "What subjects and question types are supported?",
+      answer:
+        "Our AI supports a wide range of subjects including mathematics, physics, chemistry, engineering, and more. It works with various question types - from calculations and proofs to conceptual problems. If it's in a PDF, we can help you practice it",
+    },
   ]
 
   return (

@@ -60,7 +60,7 @@ export default function Home() {
       >
         <Link
           className={`z-50 flex items-center justify-center gap-2 transition-all duration-300 ml-4`}
-          href="/"
+          href="#home"
         >
           <img src="/eth-arena-logo.png" alt="ETH Arena" className="h-8 w-8 rounded-md object-cover" />
           <span
@@ -111,14 +111,16 @@ export default function Home() {
             <span className="relative z-20">FAQ</span>
           </a>
         </div>
-
+        <Link href="/dashboard" className="text-red-600 font-semibold mr-4 text-md z-50">
+          Get started
+        </Link>
       </header>
 
       {/* Mobile Header */}
       <header className="fixed top-2 left-1/2 -translate-x-1/2 z-[9999] flex w-[calc(100%-2rem)] max-w-2xl flex-row items-center justify-between rounded-full bg-black/40 backdrop-blur-md border border-border/50 shadow-lg md:hidden px-4 py-3">
         <Link
           className="flex items-center justify-center gap-2"
-          href="/"
+          href="#home"
         >
           <img src="/eth-arena-logo.png" alt="ETH Arena" className="h-7 w-7 rounded-md object-cover" />
           <span
@@ -152,22 +154,9 @@ export default function Home() {
       {isMobileMenuOpen && (
         <div className="fixed inset-0 z-[9998] bg-black/50 backdrop-blur-sm md:hidden">
           <div className="absolute top-20 left-4 right-4 bg-background/95 backdrop-blur-md border border-border/50 rounded-2xl shadow-2xl p-6">
-            <nav className="flex flex-col space-y-4">
-              {/* Pricing removed from mobile menu */}
-              <button
-                onClick={() => handleMobileNavClick("testimonials")}
-                className="text-left px-4 py-3 text-lg font-medium text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-background/50"
-              >
-                Testimonials
-              </button>
-              <button
-                onClick={() => handleMobileNavClick("faq")}
-                className="text-left px-4 py-3 text-lg font-medium text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-background/50"
-              >
-                FAQ
-              </button>
-              <div className="border-t border-border/50 pt-4 mt-4 flex flex-col space-y-3" />
-            </nav>
+            <Link href="/dashboard">
+              Get started
+            </Link>
           </div>
         </div>
       )}
