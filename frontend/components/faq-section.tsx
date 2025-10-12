@@ -1,8 +1,8 @@
 "use client"
 
+import { AnimatePresence, motion } from "framer-motion"
+import { Minus, Plus } from "lucide-react"
 import { useState } from "react"
-import { Plus, Minus } from "lucide-react"
-import { motion, AnimatePresence } from "framer-motion"
 
 export function FAQSection() {
   const [openItems, setOpenItems] = useState<number[]>([])
@@ -13,10 +13,20 @@ export function FAQSection() {
 
   const faqs = [
     {
-      question: "What is ETH Arena exactly?",
+      question: "How does the question generation work?",
       answer:
-        ",",
-    }
+        "Simply upload your PDF (textbook, past exam, notes), select the area containing a question, and our AI will analyze it and generate similar practice questions",
+    },
+    {
+      question: "Can I get hints without seeing the full solution?",
+      answer:
+        "Absolutely! Our hint system is designed to guide you step-by-step. You can request progressive hints that give you just enough information to work through the problem yourself",
+    },
+    {
+      question: "What subjects and question types are supported?",
+      answer:
+        "Our AI supports a wide range of subjects including mathematics, physics, chemistry, engineering, and more. It works with various question types - from calculations and proofs to conceptual problems. If it's in a PDF, we can help you practice it",
+    },
   ]
 
   return (
@@ -26,19 +36,6 @@ export function FAQSection() {
       <div className="bg-primary/20 absolute top-1/2 -left-20 z-[-1] h-64 w-64 rounded-full opacity-80 blur-3xl"></div>
 
       <div className="z-10 container mx-auto px-4">
-        <motion.div
-          className="flex justify-center"
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          viewport={{ once: true }}
-        >
-          <div className="border-primary/40 text-red-600 text-primary inline-flex items-center gap-2 rounded-full border px-3 py-1 uppercase">
-            <span>✶</span>
-            <span className="text-sm">Faqs</span>
-          </div>
-        </motion.div>
-
         <motion.h2
           className="mx-auto mt-6 max-w-xl text-center text-4xl font-medium md:text-[54px] md:leading-[60px]"
           initial={{ opacity: 0, y: 20 }}
@@ -82,9 +79,9 @@ export function FAQSection() {
                   className=""
                 >
                   {openItems.includes(index) ? (
-                    <Minus className="text-primary flex-shrink-0 transition duration-300" size={24} />
+                    <Minus className="text-primary flex-shrink-0 transition duration-300 text-red-600" size={24} />
                   ) : (
-                    <Plus className="text-primary flex-shrink-0 transition duration-300" size={24} />
+                    <Plus className="text-primary flex-shrink-0 transition duration-300 text-red-600" size={24} />
                   )}
                 </motion.div>
               </div>
