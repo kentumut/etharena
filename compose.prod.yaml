@@ -22,6 +22,9 @@ services:
       traefik.enable: true
       traefik.http.routers.backend.entrypoints: web
       traefik.http.routers.backend.rule: PathPrefix(`/api`)
+      traefik.http.routers.backend.middlewares: backend-stripprefix
+      traefik.http.middlewares.backend-stripprefix.stripPrefix.prefixes: /api
+      traefik.http.middlewares.backend-stripprefix.stripPrefix.forceSlash: false
       traefik.http.services.backend.loadbalancer.server.port: 8000
 
   frontend:
