@@ -5,7 +5,8 @@ import Link from "next/link"
 import { useState, useEffect } from "react"
 import { geist } from "@/lib/fonts"
 import { TeamBanner } from "@/components/team-banner"
- 
+import { Globe } from "lucide-react"
+
 
 export default function Hero() {
   const [mounted, setMounted] = useState(false)
@@ -40,7 +41,7 @@ export default function Hero() {
 
         <div className="container mx-auto px-4 py-24 sm:py-32 relative z-10 flex-1 flex flex-col">
           <div className="mx-auto max-w-4xl text-center flex-1 flex flex-col justify-center">
-            
+
 
             {/* Main Heading */}
             <motion.div
@@ -60,7 +61,7 @@ export default function Hero() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.2 }}
-              className={`${geist.className} mx-auto mb-12 max-w-2xl text-lg leading-relaxed text-zinc-300 bg-black/50 px-4 py-3 rounded-lg border border-white/10 backdrop-blur-sm shadow-lg shadow-black/30 inline-block`}
+              className={`${geist.className} mx-auto mb-12 max-w-2xl text-lg leading-relaxed text-zinc-300 px-4 py-3 border-white/10 backdrop-blur-xs  inline-block`}
             >
               Generate questions and get AI tutoring for solutions
             </motion.p>
@@ -77,41 +78,26 @@ export default function Hero() {
               <div className="flex items-center justify-center gap-3">
                 <Link href="/dashboard">
                   <div className="group cursor-pointer bg-transparent gap-2 h-[72px] flex items-center p-[12px] rounded-full">
-                    <div className="bg-red-700 hover:bg-red-800 h-[52px] rounded-full flex items-center justify-center text-white transition-colors">
-                      <p className="font-semibold tracking-tight mr-4 ml-4 flex items-center gap-2 justify-center text-[18px]">
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          width="20"
-                          height="20"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="lucide lucide-globe animate-spin"
-                        >
-                          <circle cx="12" cy="12" r="10"></circle>
-                          <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path>
-                          <path d="M2 12h20"></path>
-                        </svg>
+                    <div className="bg-red-700 hover:bg-red-800 h-[52px] rounded-lg flex items-center justify-center text-white transition-colors p-4 space-x-2">
+                      <Globe className="h-7 w-7 text-white animate-spin" />
+                      <p className="font-semibold tracking-tight flex items-center gap-2 justify-center text-lg">
                         Get started
                       </p>
                     </div>
-                    
-      {/* Bottom-fixed marquee over hero */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-6 z-20 flex justify-center px-4">
-        <TeamBanner className="pointer-events-auto w-full max-w-6xl" />
-      </div>
+
+                    {/* Bottom-fixed marquee over hero */}
+                    <div className="pointer-events-none absolute inset-x-0 bottom-6 z-20 flex justify-center px-4">
+                      <TeamBanner className="pointer-events-auto w-full max-w-6xl" />
+                    </div>
 
                   </div>
                 </Link>
                 <a
-                  href="#features"
-                  aria-label="Scroll to features"
+                  href="#testimonials"
+                  aria-label="Scroll to testimonials"
                   onClick={(e) => {
                     e.preventDefault()
-                    const element = document.getElementById("features")
+                    const element = document.getElementById("testimonials")
                     if (element) {
                       const headerOffset = 120
                       const elementPosition = element.getBoundingClientRect().top + window.pageYOffset
@@ -120,7 +106,7 @@ export default function Hero() {
                     }
                   }}
                 >
-                  <div className="cursor-pointer h-[52px] w-[80px] rounded-xl bg-red-700 hover:bg-red-800 flex items-center justify-center transition-all duration-200 hover:scale-105 hover:shadow-lg hover:shadow-black/30">
+                  <div className="cursor-pointer h-[52px] w-[80px] rounded-xl flex items-center justify-center transition-all duration-200 hover:scale-105 hover:shadow-lg hover:shadow-black/30">
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
                       width="24"
@@ -142,12 +128,12 @@ export default function Hero() {
             </motion.div>
           </div>
 
-          
 
-          
+
+
         </div>
 
-        
+
       </section>
     </>
   )
