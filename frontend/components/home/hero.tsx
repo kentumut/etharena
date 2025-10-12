@@ -2,32 +2,27 @@
 
 import { motion } from "framer-motion"
 import Link from "next/link"
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { geist } from "@/lib/fonts"
 import { TeamBanner } from "@/components/team-banner"
 import { Globe } from "lucide-react"
 
 
 export default function Hero() {
-  const [mounted, setMounted] = useState(false)
   const [videoError, setVideoError] = useState(false)
-  useEffect(() => {
-    setMounted(true)
-  }, [])
 
-  if (!mounted) {
-    return null
-  }
 
   return (
     <>
       <section className="relative overflow-hidden min-h-screen flex flex-col">
+        {/* Background image fallback while video loads or fails */}
+        <div className="absolute inset-0 h-full w-full bg-[url('/alt.png')] bg-cover bg-center" aria-hidden="true" />
         {/* Background video */}
         {!videoError && (
           <video
             className="absolute inset-0 h-full w-full object-cover"
             src={process.env.NEXT_PUBLIC_VIDEO_SRC ?? "/arena.mp4"}
-            poster="/placeholder.jpg"
+            poster="/alt.png"
             autoPlay
             loop
             muted
@@ -85,11 +80,6 @@ export default function Hero() {
                       </p>
                     </div>
 
-                    {/* Bottom-fixed marquee over hero */}
-                    <div className="pointer-events-none absolute inset-x-0 bottom-6 z-20 flex justify-center px-4">
-                      <TeamBanner className="pointer-events-auto w-full max-w-6xl" />
-                    </div>
-
                   </div>
                 </Link>
                 <a
@@ -133,6 +123,10 @@ export default function Hero() {
 
         </div>
 
+        {/* Bottom-fixed marquee over hero */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-6 z-20 flex justify-center px-4">
+          <TeamBanner className="pointer-events-auto w-full max-w-6xl" />
+        </div>
 
       </section>
     </>
