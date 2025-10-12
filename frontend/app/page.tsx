@@ -1,6 +1,5 @@
 "use client"
 import { FAQSection } from "@/components/faq-section"
-import Features from "@/components/features"
 import Hero from "@/components/home/hero"
 import { StickyFooter } from "@/components/sticky-footer"
 import { TestimonialsSection } from "@/components/testimonials"
@@ -77,25 +76,6 @@ export default function Home() {
             className="relative px-4 py-2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
             onClick={(e) => {
               e.preventDefault()
-              const element = document.getElementById("features")
-              if (element) {
-                const headerOffset = 120 // Account for sticky header height + margin
-                const elementPosition = element.getBoundingClientRect().top + window.pageYOffset
-                const offsetPosition = elementPosition - headerOffset
-
-                window.scrollTo({
-                  top: offsetPosition,
-                  behavior: "smooth",
-                })
-              }
-            }}
-          >
-            <span className="relative z-20">Features</span>
-          </a>
-          <a
-            className="relative px-4 py-2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-            onClick={(e) => {
-              e.preventDefault()
               const element = document.getElementById("testimonials")
               if (element) {
                 const headerOffset = 120 // Account for sticky header height + margin
@@ -109,7 +89,7 @@ export default function Home() {
               }
             }}
           >
-            <span className="relative z-20">Generated Questions</span>
+            <span className="relative z-20">Feedback</span>
           </a>
           <a
             className="relative px-4 py-2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
@@ -132,14 +112,6 @@ export default function Home() {
           </a>
         </div>
 
-        <div className="flex items-center gap-4">
-          <Link
-            href="/dashboard"
-            className="rounded-md font-bold relative cursor-pointer hover:-translate-y-0.5 transition duration-200 inline-block text-center bg-red-700 hover:bg-red-800 text-white px-4 py-2 text-sm"
-          >
-            Sign In
-          </Link>
-        </div>
       </header>
 
       {/* Mobile Header */}
@@ -181,12 +153,6 @@ export default function Home() {
         <div className="fixed inset-0 z-[9998] bg-black/50 backdrop-blur-sm md:hidden">
           <div className="absolute top-20 left-4 right-4 bg-background/95 backdrop-blur-md border border-border/50 rounded-2xl shadow-2xl p-6">
             <nav className="flex flex-col space-y-4">
-              <button
-                onClick={() => handleMobileNavClick("features")}
-                className="text-left px-4 py-3 text-lg font-medium text-muted-foreground hover:text-foreground transition-colors rounded-lg hover:bg-background/50"
-              >
-                Features
-              </button>
               {/* Pricing removed from mobile menu */}
               <button
                 onClick={() => handleMobileNavClick("testimonials")}
@@ -200,28 +166,16 @@ export default function Home() {
               >
                 FAQ
               </button>
-              <div className="border-t border-border/50 pt-4 mt-4 flex flex-col space-y-3">
-                <Link
-                  href="/dashboard"
-                  className="px-4 py-3 text-lg font-bold text-center bg-red-700 hover:bg-red-800 text-white rounded-lg shadow-lg hover:-translate-y-0.5 transition-all duration-200"
-                >
-                  Sign In
-                </Link>
-              </div>
+              <div className="border-t border-border/50 pt-4 mt-4 flex flex-col space-y-3" />
             </nav>
           </div>
         </div>
       )}
 
       {/* Hero Section */}
-      <Hero />
-
-      {/* Features Section */}
-      <div id="features">
-        <Features />
+      <div id="home">
+        <Hero />
       </div>
-
-      {/* Pricing Section removed */}
 
       {/* Testimonials Section */}
       <div id="testimonials">

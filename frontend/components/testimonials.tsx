@@ -4,55 +4,55 @@ const testimonials = [
   {
     name: "Arjun Mehta",
     username: "@arjdev",
-    body: "v0 has completely changed the way I build UIs. Generate, copy-paste, done. No more design stress.",
+    body: "Uploaded my calculus textbook at 2am. Got infinite practice problems. My sleep schedule is ruined but I aced the exam. Worth it? 10/10.",
     img: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face",
   },
   {
     name: "Sara Lin",
     username: "@sara.codes",
-    body: "Honestly shocked at how smooth the v0 generated components are out of the box. Just works perfectly.",
+    body: "The hints are so good I feel like the AI is judging me. 'Are you SURE you need another hint?' Yes. Yes I do. A+ anyway.",
     img: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150&h=150&fit=crop&crop=face",
   },
   {
     name: "Devon Carter",
     username: "@devninja",
-    body: "Our team launched a client site in 2 days using v0 components. Saved so much development time.",
+    body: "Generated 50 practice questions. Got them all wrong. AI feedback roasted my method. Tried again. Now I'm a physics god. Character development.",
     img: "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=150&h=150&fit=crop&crop=face",
   },
   {
     name: "Priya Shah",
     username: "@priyacodes",
-    body: "Generated a few components in v0 and everything blended perfectly with our codebase. Massive W.",
+    body: "Procrastinated for 3 weeks. Used this app for 2 days straight. Passed with flying colors. Do I recommend proper planning? Yes. Did I do it? No.",
     img: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&h=150&fit=crop&crop=face",
   },
   {
     name: "Leo Martin",
     username: "@leobuilds",
-    body: "Found a beautiful hero section in v0, tweaked the prompt, and shipped in 15 minutes. Game changer.",
+    body: "Went from 'what even is thermodynamics' to 'let me explain entropy' in 48 hours. My friends are tired of me. I am unstoppable.",
     img: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&h=150&fit=crop&crop=face",
   },
   {
     name: "Chloe Winters",
     username: "@chloewinters",
-    body: "v0 helped us prototype multiple landing pages without writing CSS once. Pure magic.",
+    body: "The AI gives better feedback than my actual tutor and doesn't sigh disappointedly when I ask dumb questions. Also cheaper. Sorry Brad.",
     img: "https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&h=150&fit=crop&crop=face",
   },
   {
     name: "Ayaan Malik",
     username: "@ayaan_dev",
-    body: "As a solo founder, v0 lets me move fast without sacrificing design quality. Essential tool.",
+    body: "Generated 200 practice problems, solved 200 practice problems. Am I okay? No. Did I pass? Absolutely. Would I do it again? Already am.",
     img: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&h=150&fit=crop&crop=face",
   },
   {
     name: "Monica Reeves",
     username: "@monicareeves",
-    body: "Can't believe how polished the v0 generated components look. Clients are impressed every time.",
+    body: "My study group thinks I'm a genius now. Little do they know I just upload PDFs and let AI do the heavy lifting. Shhh. Our secret.",
     img: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&h=150&fit=crop&crop=face",
   },
   {
     name: "James Roy",
     username: "@jamesrdev",
-    body: "v0 is a lifesaver when deadlines are tight. Generate a component, tweak, and deploy instantly.",
+    body: "Med school entrance exam: defeated. My ego: inflated. My parents: proud. This app: the real MVP. Hotel? Trivago.",
     img: "https://images.unsplash.com/photo-1507591064344-4c6ce005b128?w=150&h=150&fit=crop&crop=face",
   },
 ]
@@ -91,15 +91,15 @@ const TestimonialCard = ({
 
 export function TestimonialsSection() {
   return (
-    <section id="testimonials" className="mb-24">
+    <section id="testimonials" className="mb-24 pt-24">
       <div className="mx-auto max-w-7xl">
         <div className="mx-auto max-w-[540px]">
           <h2 className="from-foreground/60 via-foreground to-foreground/60 dark:from-muted-foreground/55 dark:via-foreground dark:to-muted-foreground/55 mt-5 bg-gradient-to-r bg-clip-text text-center text-4xl font-semibold tracking-tighter text-transparent md:text-[54px] md:leading-[60px] __className_bb4e88 relative z-10">
-            Example Generated Questions
+            The Feedback
           </h2>
 
           <p className="mt-5 relative z-10 text-center text-lg text-zinc-500">
-            From intuitive design to powerful features, our app has become an essential tool for users around the world.
+            Real students, real results, questionable study habits. (But hey, they passed!)
           </p>
         </div>
 
@@ -129,7 +129,7 @@ export function TestimonialsSection() {
           </div>
         </div>
 
-       
+
       </div>
     </section>
   )
