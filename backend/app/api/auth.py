@@ -2,6 +2,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Request, Depends
 from pydantic import BaseModel, ValidationError
 
+from ..config import app_settings
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -23,6 +24,8 @@ async def extract_user(request: Request) -> User | None:
 async def extract_user_id(request: Request) -> str | None:
     user_id = request.headers.get("X-User-Id")
     if user_id is None:
+        if not app_settings.production:
+            return "dev-user"
         raise HTTPException(status_code=401, detail="Unauthorized")
     return user_id
 
