@@ -892,7 +892,7 @@ export default function EthArenaPage() {
                 </div>
 
                 {/* Fixed zoom controls - outside scrollable area */}
-                <div className="absolute right-2 bottom-2 z-50 flex items-center gap-1 rounded-full border border-neutral-700 bg-neutral-900/70 px-3 py-1 text-[10px] uppercase tracking-[0.35em] text-neutral-300">
+                <div className="right-1/2 bottom-1/2 z-50 flex items-center gap-1 rounded-full border border-neutral-700 bg-neutral-900/70 px-3 py-1 text-[10px] uppercase tracking-[0.35em] text-neutral-300">
                   <Button
                     type="button"
                     size="sm"
