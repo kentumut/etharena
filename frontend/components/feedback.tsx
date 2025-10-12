@@ -73,7 +73,7 @@ export function FeedbackDialog({ question, userAnswer }: { question: Question, u
                             Question
                         </h3>
                         <div className="text-sm text-neutral-100">
-                            <LatexRenderer question={question.question} />
+                            <LatexRenderer text={question.question} />
                         </div>
                     </div>
 

@@ -671,13 +671,7 @@ export default function EthArenaPage() {
   }, [renderedPages]);
 
   const renderAnswerInput = () => {
-    if (!questionData) {
-      return (
-        <p className="text-sm text-neutral-500">
-          Generate a question to begin drafting your answer here.
-        </p>
-      );
-    }
+    if (!questionData) return null;
 
     switch (currentAnswerType) {
       case AnswerType.NUMERIC:
@@ -1175,12 +1169,12 @@ export default function EthArenaPage() {
               </div>
             </div>
 
-            <div className="w-full rounded-2xl border border-neutral-800 bg-black/30 p-5 shadow-[0_0_25px_rgba(239,68,68,0.2)] lg:w-1/2">
-              <div className="mb-4 space-y-4">
+            <div className="w-full rounded-2xl border border-neutral-800 bg-black/30 p-5 shadow-[0_0_25px_rgba(239,68,68,0.2)] lg:w-1/2 h-full">
+              <div className="mb-4 space-y-4 flex flex-col flex-grow">
                 <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                   <div>
                     <h3 className="text-sm font-semibold uppercase tracking-[0.3em] text-red-300">
-                      Notes Console
+                      Questions
                     </h3>
                   </div>
                   <Button
@@ -1201,76 +1195,80 @@ export default function EthArenaPage() {
                 </div>
                 {questionData?.question && (
                   <div className="rounded-xl border border-neutral-800 bg-neutral-900/70 p-3 text-left">
-                    <p className={`${geist.className} text-xs uppercase tracking-[0.3em] text-neutral-400`}>
+                    {/* <p className={`${geist.className} text-xs uppercase tracking-[0.3em] text-neutral-400`}>
                       Generated Question
-                    </p>
+                    </p> */}
                     <LatexRenderer
-                      question={questionData.question}
+                      text={questionData.question}
                     ></LatexRenderer>
-                    <div className="mt-3">
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={handleGetHint}
-                        disabled={isLoadingHint}
-                        className="border border-neutral-700 bg-neutral-900 text-neutral-100 hover:bg-neutral-800 disabled:opacity-70"
-                      >
-                        {isLoadingHint ? "Fetching hint…" : "Give me a hint."}
-                      </Button>
-                    </div>
-                    {hints.length > 0 && (
-                      <div className="mt-2 rounded-lg border border-neutral-800 bg-neutral-900/70 p-2 text-left">
-                        <p className={`${geist.className} text-[10px] uppercase tracking-[0.3em] text-neutral-400`}>Hint</p>
-                        <p className={`${geist.className} mt-1 text-sm text-neutral-100`}>{hints[hints.length - 1]}</p>
-                      </div>
-                    )}
-                    <div className="mt-3 flex items-center gap-3 flex-wrap">
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={isCheckingAnswer || !isAnswerAvailable}
-                        onClick={handleCheckAnswer}
-                        className="border border-neutral-700 bg-neutral-900 text-neutral-100 hover:bg-neutral-800 disabled:opacity-70"
-                      >
-                        {isCheckingAnswer ? "Checking…" : "Check my answer."}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={handleToggleSolution}
-                        className="border border-red-500/60 bg-red-600/80 text-neutral-50 hover:bg-red-500"
-                      >
-                        {showSolution ? "Hide the solution" : "Show me the solution."}
-                      </Button>
-                      {isBoolean(isAnswerCorrect) && (
-                        // Show feedback button if answer was checked
-                        <FeedbackDialog
-                          question={questionData}
-                          userAnswer={{ id: questionData.answer?.id || "", value: getUserAnswer() }}
-                        />
-                      )}
-                    </div>
                   </div>
                 )}
               </div>
               <div
-                className={cn(
+                className={renderAnswerInput() !== null ? cn(
                   "rounded-xl border p-4",
                   isAnswerCorrect === true
                     ? "border-green-500/80 bg-neutral-950/80"
                     : isAnswerCorrect === false
                       ? "border-red-500/80 bg-neutral-950/80"
                       : "border-neutral-800 bg-neutral-950/80",
-                )}
+                ) : ""}
               >
                 {renderAnswerInput()}
               </div>
-              {showSolution && questionData?.answer?.value && (
+              {showSolution && questionData && questionData.answer ? (
                 <div className="mt-3 rounded-xl border border-neutral-800 bg-neutral-900/70 p-3 text-left">
                   <p className={`${geist.className} text-xs uppercase tracking-[0.3em] text-neutral-400`}>Solution</p>
-                  <p className={`${geist.className} mt-2 text-sm text-neutral-100 whitespace-pre-wrap`}>{questionData.answer.value}</p>
+                  <p className={`${geist.className} mt-2 text-sm text-neutral-100 whitespace-pre-wrap`}>{questionData.answer?.value}</p>
                 </div>
-              )}
+              ) : <div className="flex flex-col grow overflow-y-auto max-h-40">
+                {hints.reverse().map((hint, index) => (
+                  <div key={index} className="mt-2 rounded-lg border border-neutral-800 bg-neutral-900/70 p-2 text-left">
+                    <p className={`${geist.className} text-[10px] uppercase tracking-[0.3em] text-neutral-400 m-1`}>Hint {index + 1}</p>
+                    <LatexRenderer text={hint} />
+                  </div>
+                ))}
+              </div>
+              }
+
+              {questionData && <div className="flex flex-col flex-grow justify-end"><div className="mt-3 mb-0 flex items-end justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleGetHint}
+                    disabled={isLoadingHint}
+                    className="border border-neutral-700 bg-neutral-900 text-neutral-100 hover:bg-neutral-800 disabled:opacity-70"
+                  >
+                    {isLoadingHint ? "Generating…" : "Give me a hint"}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={isCheckingAnswer || !isAnswerAvailable}
+                    onClick={handleCheckAnswer}
+                    className="border border-neutral-700 bg-neutral-900 text-neutral-100 hover:bg-neutral-800 disabled:opacity-70"
+                  >
+                    {isCheckingAnswer ? "Checking…" : "Check my answer"}
+                  </Button>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleToggleSolution}
+                  className="border border-red-500/60 bg-red-600/80 text-neutral-50 hover:bg-red-500"
+                >
+                  {showSolution ? "Hide the solution" : "Show me the solution"}
+                </Button>
+                {isBoolean(isAnswerCorrect) && (
+                  // Show feedback button if answer was checked
+                  <FeedbackDialog
+                    question={questionData}
+                    userAnswer={{ id: questionData.answer?.id || "", value: getUserAnswer() }}
+                  />
+                )}
+              </div>
+              </div>}
             </div>
           </div>
         )}
