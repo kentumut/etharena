@@ -19,6 +19,7 @@ services:
     labels:
       traefik.enable: true
       traefik.http.routers.backend.entrypoints: web
+      traefik.http.routers.backend.priority: "100"
       traefik.http.routers.backend.rule: PathPrefix(`/api`)
       traefik.http.routers.backend.middlewares: backend-stripprefix
       traefik.http.middlewares.backend-stripprefix.stripPrefix.prefixes: /api
@@ -41,6 +42,7 @@ services:
       traefik.enable: true
       traefik.http.routers.frontend.entrypoints: web
       traefik.http.routers.frontend.rule: PathPrefix(`/`)
+      traefik.http.routers.frontend.priority: "1"
       traefik.http.services.frontend.loadbalancer.server.port: 3000
 
   qdrant:
