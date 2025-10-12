@@ -8,9 +8,6 @@ services:
       - qdrant
     environment:
       PRODUCTION: 1
-      FRONTEND_ADDR: ${FRONTEND_ADDR}
-      ACCESS_SECRET: ${ACCESS_SECRET}
-      REFRESH_SECRET: ${REFRESH_SECRET}
       GEMINI_API_KEY: ${GEMINI_API_KEY}
       POSTGRES_HOST: postgres
       POSTGRES_USER: ${POSTGRES_USER}
