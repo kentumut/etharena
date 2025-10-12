@@ -13,9 +13,10 @@ from .ai import client
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     initialize_db()
+    print("Initializing PostgreSQL database...")
     await init_pg_db()
     yield
-    close_pg_db()
+    close_db()
     await close_pg_db()
 
 

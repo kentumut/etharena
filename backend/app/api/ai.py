@@ -14,7 +14,8 @@ router = APIRouter(prefix="/question", tags=["question"])
 
 @router.post("/generate", response_model=list[QuestionResponse])
 async def generate_question(
-    file: UploadFile, user_id: UserIdDep,
+    file: UploadFile,
+    user_id: UserIdDep,
 ) -> list[QuestionResponse]:
     if file.content_type not in ["application/pdf", "image/png", "image/jpeg"]:
         raise HTTPException(status_code=400, detail="Unsupported file type")
@@ -24,16 +25,23 @@ async def generate_question(
         content, mime_type=file.content_type
     )
 
+    pastUserQuestions = await question.get_user_questions(user_id=user_id)
+
+    generatedQuestions = await ai.get_or_generate_similar_questions(
+        questions, exclude_ids=set(pastUserQuestions)
+    )
     try:
-        _ = await question.create_question(question=questions[0], user_id=user_id)
+        _ = await question.create_question(
+            question=generatedQuestions[0], user_id=user_id
+        )
     except Exception as e:
         raise HTTPException(
             status_code=500, detail=f"Failed to create question: {str(e)}"
         )
 
     # If ai.extract_questions_from_file returns a list of QuestionResponse, return it directly
-    if questions:
-        return questions
+    if generatedQuestions:
+        return generatedQuestions
 
     # Fallback example if no questions are extracted
     return [
@@ -62,6 +70,21 @@ async def generate_hints(questionId: UUID, previousHints: list[str] = []):
 class CheckRequest(BaseModel):
     questionId: UUID
     userAnswer: AnswerCreate = Field(description="The answer provided by the user")
+
+
+@router.post("/submit", status_code=201)
+async def submit_answer(user_id: UserIdDep, request: CheckRequest):
+    """
+    Submit an answer without checking correctness.
+    Used for fast evaluation where answers are compared later.
+    """
+    try:
+        result = await answer.create_answer(
+            request.userAnswer, request.questionId, user_id
+        )
+        return {"message": "Answer submitted successfully", "answer_id": result["id"]}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail="Failed to create answer") from e
 
 
 @router.post("/check", response_model=bool)

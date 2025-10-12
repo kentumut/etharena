@@ -10,23 +10,76 @@ DB_CONFIG = {
     "port": int(os.environ.get("POSTGRES_PORT", "5432")),
 }
 
-conn: asyncpg.Connection | None = None
+pool: asyncpg.Pool | None = None
 
 
 async def init_pg_db() -> None:
-    global conn
-    if conn is None:
-        conn = await asyncpg.connect(
-            user=DB_CONFIG["user"],
-            password=DB_CONFIG["password"],
-            database=DB_CONFIG["database"],
-            host=DB_CONFIG["host"],
-            port=DB_CONFIG["port"],
-        )
+    global pool
+    if pool is None:
+        try:
+            print("Initializing PostgreSQL database...")
+            print(
+                f"Attempting to connect to PostgreSQL at {DB_CONFIG['host']}:{DB_CONFIG['port']}"
+            )
+            print(f"Database: {DB_CONFIG['database']}, User: {DB_CONFIG['user']}")
+
+            pool = await asyncpg.create_pool(
+                user=DB_CONFIG["user"],
+                password=DB_CONFIG["password"],
+                database=DB_CONFIG["database"],
+                host=DB_CONFIG["host"],
+                port=DB_CONFIG["port"],
+                min_size=2,
+                max_size=10,
+                command_timeout=60,
+            )
+
+            print("PostgreSQL connection pool established successfully")
+
+            # Create tables if they don't exist using a connection from the pool
+            async with pool.acquire() as conn:
+                # Create tables if they don't exist
+                await conn.execute("""
+                    CREATE TABLE IF NOT EXISTS answers (
+                        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                        value TEXT NOT NULL,
+                        question_id UUID NOT NULL,
+                        user_id TEXT NOT NULL,
+                        created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+                    )
+                """)
+
+                print("Answers table created/verified")
+
+                # Create index on user_id for faster queries
+                await conn.execute("""
+                    CREATE INDEX IF NOT EXISTS idx_answers_user_id ON answers(user_id)
+                """)
+
+                # Create index on question_id for faster queries
+                await conn.execute("""
+                    CREATE INDEX IF NOT EXISTS idx_answers_question_id ON answers(question_id)
+                """)
+
+                print("Database indexes created/verified")
+
+            print("PostgreSQL initialization completed successfully")
+
+        except Exception as e:
+            print(f"Failed to initialize PostgreSQL: {type(e).__name__}: {str(e)}")
+            pool = None
+            raise
 
 
 async def close_pg_db():
-    global conn
-    if conn is not None:
-        await conn.close()
-        conn = None
+    global pool
+    if pool is not None:
+        await pool.close()
+        pool = None
+
+
+def get_pool() -> asyncpg.Pool:
+    """Get the database connection pool. Raises an exception if not initialized."""
+    if pool is None:
+        raise RuntimeError("Database pool not initialized")
+    return pool

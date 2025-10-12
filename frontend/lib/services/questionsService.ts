@@ -111,8 +111,8 @@ export async function generateQuestion({
     source instanceof File
       ? source
       : new File([source], filename ?? "selection.png", {
-        type: source.type || "image/png",
-      });
+          type: source.type || "image/png",
+        });
 
   console.log("File to send :", fileToSend.size);
   console.log("File to send type :", fileToSend.type);
@@ -143,13 +143,16 @@ function normalizeAnswer(value: string | undefined | null): string {
 
 const mockHints: Record<string, string> = IS_TEST
   ? {
-    [mockQuestions[0].id]: "Average the three class fractions as decimals.",
-    [mockQuestions[1].id]: "Simplify 2/4 first before deciding True/False.",
-    [mockQuestions[2].id]: "Consider symmetry and evenly spaced numbers.",
-  }
+      [mockQuestions[0].id]: "Average the three class fractions as decimals.",
+      [mockQuestions[1].id]: "Simplify 2/4 first before deciding True/False.",
+      [mockQuestions[2].id]: "Consider symmetry and evenly spaced numbers.",
+    }
   : {};
 
-export async function getHint(params: { questionId: string, hints?: string[] }): Promise<string> {
+export async function getHint(params: {
+  questionId: string;
+  hints?: string[];
+}): Promise<string> {
   const { questionId, hints } = params;
   // Return a canned hint from the mock map or a generic fallback
   return apiClient.fetchJson<string>(
@@ -176,6 +179,13 @@ export async function checkAnswer(params: {
       answerType === "truefalse" ||
       answerType === "numeric")
   ) {
+    // Submit answer to backend without checking (for fast evaluation)
+    await apiClient.fetchJson("/question/submit", {
+      method: "POST",
+      body: JSON.stringify({ questionId, userAnswer: { value: userAnswer } }),
+      headers: { "Content-Type": "application/json" },
+    });
+
     // If expectedAnswer is an object with a value property, extract it
     let expected = expectedAnswer;
     if (

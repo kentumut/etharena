@@ -119,6 +119,34 @@ Return JSON format as follows:
     "inconsistent_statements": "List or description of inconsistent statements"
 }}
 ```"""
+
+GENERATE_SIMILAR_QUESTION_PROMPT = """You are an assistant that generates question-answer pairs for ETH university exam practice.
+
+Given an original question and a set of similar questions from the database, generate ONE new question that is conceptually similar but avoids being too close to any existing question.
+
+Original question:
+{original_question}
+
+Similar questions in database:
+{similar_questions}
+
+Generate a single new question with its corresponding answer that:
+1. Is conceptually similar to the original question
+2. Has variations in wording, context, or specific details
+3. Avoids being too similar to the provided similar questions
+4. Can be of any answer type (NUMERIC, TRUEFALSE, OPENENDED, or MULTIPLECHOICE)
+5. For MULTIPLECHOICE questions, provide 3-5 answer options
+6. For other question types, set answerOptions to null
+7. Ensure the answer is accurate and appropriate
+
+Return a JSON object with the following structure:
+{{
+  "question": "string",
+  "answerType": "NUMERIC" | "TRUEFALSE" | "OPENENDED" | "MULTIPLECHOICE",
+  "answerOptions": null or ["option1", "option2", ...],
+  "answer": "string"
+}}
+"""
 # We probably need a separate file for prompts
 
 
@@ -141,7 +169,8 @@ async def search_questions_by_text(
         list[QuestionResponse]: A list of similar questions from the database.
     """
     embedding = embed_strings([query])[0]
-    return await asyncio.to_thread(get_questions, query=embedding, limit=top_k)
+    results = await asyncio.to_thread(get_questions, query=embedding, limit=top_k)
+    return [question for question, score in results]
 
 
 async def extract_question_from_file(
@@ -231,17 +260,147 @@ async def extract_question_from_file(
     return [question]
 
 
+async def generate_similar_question(
+    original_question: QuestionResponse,
+    similar_questions: list[QuestionResponse],
+) -> QuestionResponse:
+    """
+    Generates a single new question based on the original question and similar questions.
+    """
+    from uuid import uuid4
+    from .schemas import AnswerResponse, AnswerType
+
+    # Format similar questions for the prompt
+    similar_questions_text = "\n".join(
+        [
+            f"- {q.question} (Type: {q.answerType}, Answer: {q.answer.value if q.answer else 'N/A'})"
+            for q in similar_questions
+        ]
+    )
+    if not similar_questions_text:
+        similar_questions_text = "None"
+
+    # Format original question
+    original_question_json = json.dumps(
+        {
+            "question": original_question.question,
+            "answerType": original_question.answerType.value,
+            "answerOptions": original_question.answerOptions,
+            "answer": original_question.answer.value
+            if original_question.answer
+            else None,
+        }
+    )
+
+    prompt = GENERATE_SIMILAR_QUESTION_PROMPT.format(
+        original_question=original_question_json,
+        similar_questions=similar_questions_text,
+    )
+
+    response = await client.models.generate_content(
+        model=MODEL,
+        contents=[genai.types.Part.from_text(text=prompt)],
+        config=genai.types.GenerateContentConfig(
+            response_mime_type="application/json",
+        ),
+    )
+
+    if response.text is None:
+        raise ValueError("AI response is empty")
+
+    data = json.loads(response.text)
+
+    # Map answer type string to enum
+    type_mapping = {
+        "NUMERIC": AnswerType.NUMERIC,
+        "TRUEFALSE": AnswerType.TRUEFALSE,
+        "OPENENDED": AnswerType.OPENENDED,
+        "MULTIPLECHOICE": AnswerType.MULTIPLECHOICE,
+    }
+    answer_type = type_mapping.get(
+        data.get("answerType", "OPENENDED"), AnswerType.OPENENDED
+    )
+
+    # Create answer response
+    answer_response = None
+    if data.get("answer"):
+        answer_response = AnswerResponse(id=uuid4(), value=str(data["answer"]))
+
+    # Create the new question
+    new_question = QuestionResponse(
+        id=uuid4(),
+        question=data["question"],
+        aiGen=True,
+        answerType=answer_type,
+        answerOptions=data.get("answerOptions"),
+        answer=answer_response,
+    )
+
+    # Store the generated question in the database
+    asyncio.create_task(embed_and_put_database([new_question]))
+
+    return new_question
+
+
 async def get_or_generate_similar_questions(
     questions: list[QuestionResponse],
+    exclude_ids: set[str] = set(),
+    similarity_threshold: float = 0.85,
+    max_similarity: float = 0.95,
 ) -> list[QuestionResponse]:
     """
-    Retrieves similar questions from the database. If none are good enough, generate new ones using AI from not so good ones.
+    Retrieves similar questions from the database, excluding those with IDs in exclude_ids.
+    If no similar questions are within the similarity range, generates new ones.
+
+    Args:
+        questions: List of questions to find similar ones for
+        exclude_ids: Set of question IDs to exclude from results
+        similarity_threshold: Minimum similarity score (too low = not similar enough, triggers generation)
+        max_similarity: Maximum similarity score (too high = too similar, triggers generation)
     """
     embeddings = embed_strings([q.question for q in questions])
-    question_lists = await asyncio.gather(
-        *[asyncio.to_thread(get_questions, query=embedding) for embedding in embeddings]
+
+    # Search with a low threshold to get all potential candidates
+    question_lists_with_scores = await asyncio.gather(
+        *[
+            asyncio.to_thread(
+                get_questions, query=embedding, threshold=0.5, ignore_ids=exclude_ids
+            )
+            for embedding in embeddings
+        ]
     )
-    return list({q.id: q for qs in question_lists for q in qs}.values())
+
+    result_questions = []
+
+    for original_question, question_score_list in zip(
+        questions, question_lists_with_scores
+    ):
+        # Filter by similarity range - must be similar enough but not TOO similar
+        similar_questions = [
+            q
+            for q, score in question_score_list
+            if similarity_threshold <= score <= max_similarity
+        ]
+
+        # If we have questions in the good similarity range, use them
+        if similar_questions:
+            result_questions.extend(similar_questions[:5])  # Limit to 5 per query
+        else:
+            # Generate a new question using any available questions as context
+            context_questions = [q for q, score in question_score_list[:3]]
+
+            new_question = await generate_similar_question(
+                original_question,
+                context_questions,
+            )
+            result_questions.append(new_question)
+
+    # Deduplicate by id
+    unique_questions = {}
+    for q in result_questions:
+        unique_questions[str(q.id)] = q
+
+    return list(unique_questions.values())
 
 
 async def generate_hint(questionId: str, previousHints: list[str] = []) -> str:

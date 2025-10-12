@@ -18,7 +18,7 @@ COLLECTION_NAME = f"questions_{embedding_config.embeddingSize}"
 def initialize():
     if client.collection_exists(COLLECTION_NAME):
         return
-    client.create_collection(
+    _ = client.create_collection(
         collection_name=f"questions_{embedding_config.embeddingSize}",
         vectors_config=VectorParams(
             size=embedding_config.embeddingSize, distance=Distance.COSINE
@@ -35,6 +35,7 @@ def get_questions(
     *,
     limit: int = embedding_config.qdrantQuestionSearchLimit,
     threshold: float = embedding_config.qdrantQuestionSearchThreshold,
+    ignore_ids: set[str] | None = None,
 ):
     results = client.search(
         collection_name=f"questions_{embedding_config.embeddingSize}",
@@ -42,7 +43,14 @@ def get_questions(
         limit=limit,
         score_threshold=threshold,
     )
-    return [QuestionResponse.model_validate(point.payload) for point in results]
+
+    if ignore_ids:
+        results = [point for point in results if point.id not in ignore_ids]
+
+    return [
+        (QuestionResponse.model_validate(point.payload), point.score)
+        for point in results
+    ]
 
 
 def put_questions(questions: list[QuestionResponse], embeddings: list[list[float]]):

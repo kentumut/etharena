@@ -8,7 +8,7 @@ class AppSettings(BaseSettings):
 
 class EmbeddingSettings(BaseSettings):
     embeddingSize: int = 768
-    qdrantQuestionSearchLimit: int = 10
+    qdrantQuestionSearchLimit: int = 5
     qdrantQuestionSearchThreshold: float = 0.8
 
 

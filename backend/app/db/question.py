@@ -1,9 +1,10 @@
 from fastapi import HTTPException
-from typing import Any, Dict
+from typing import Any, Dict, List
 from uuid import UUID
 from ..schemas.question import QuestionResponse
 from ..embedding import embed_strings
 from . import qdrant
+from .pg import get_pool
 
 
 async def create_question(question: QuestionResponse, user_id: str) -> Dict[str, Any]:
@@ -60,3 +61,27 @@ async def flag_and_delete_question(question_id: UUID) -> Dict[str, str]:
         raise HTTPException(
             status_code=500, detail=f"Failed to flag/delete question: {str(e)}"
         )
+
+
+async def get_user_questions(user_id: str) -> List[str]:
+    """
+    Retrieve all question IDs that the user has answered.
+    """
+    try:
+        pool = get_pool()
+    except RuntimeError:
+        raise HTTPException(status_code=500, detail="Database not initialized")
+
+    async with pool.acquire() as conn:
+        # Get all unique question_ids that the user has answered
+        rows = await conn.fetch(
+            """
+            SELECT DISTINCT question_id
+            FROM answers
+            WHERE user_id = $1
+            """,
+            user_id,
+        )
+        question_ids = [str(row["question_id"]) for row in rows]
+
+    return question_ids
