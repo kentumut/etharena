@@ -2,8 +2,9 @@ class APIClient {
     private baseUrl: string;
 
     constructor() {
-        console.log(`${process.env.NEXT_PUBLIC_API_BASE_URL}`);
-        this.baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, '') || 'http://localhost:8000';
+        const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL
+        console.log(`${apiBase}`);
+        this.baseUrl = apiBase?.replace(/\/+$/, '') || 'http://localhost:8000';
     }
 
     async fetchWithJsonResponse<T>(endpoint: string, options?: RequestInit): Promise<T> {
