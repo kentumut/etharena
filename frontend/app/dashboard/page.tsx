@@ -3,7 +3,7 @@
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { isBoolean, throttle } from "lodash";
-import { Flag, MinusIcon, PlusIcon, Sparkles, X } from "lucide-react";
+import { MinusIcon, PlusIcon, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
 import type { ChangeEvent, MouseEvent, WheelEvent } from "react";
@@ -16,17 +16,9 @@ import { FeedbackDialog } from "@/components/feedback";
 import { PdfUpload } from "@/components/pdf-upload";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { apiClient } from "@/lib/fetching";
 import { geist } from "@/lib/fonts";
 import {
   AnswerType,
@@ -38,6 +30,7 @@ import {
 import { cn } from "@/lib/utils";
 
 import { useGreeting } from "@/hooks/use-greeting";
+import { FlagDialog } from "@/components/flag-dialog";
 
 // Configure PDF.js worker - using local copy from public directory
 GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
@@ -90,8 +83,6 @@ export default function EthArenaPage() {
 
   const [hints, setHints] = useState<string[]>([]);
   const [isLoadingHint, setIsLoadingHint] = useState(false);
-
-  const [showFlagModal, setShowFlagModal] = useState(false);
 
   const [numericAnswer, setNumericAnswer] = useState("");
   const [trueFalseAnswer, setTrueFalseAnswer] = useState<"True" | "False" | "">(
@@ -534,35 +525,8 @@ export default function EthArenaPage() {
     setShowSolution((prev) => !prev);
   }, []);
 
-  const handleFlagQuestion = useCallback(() => {
-    setShowFlagModal(true);
-  }, []);
 
-  const handleConfirmFlag = useCallback(async () => {
-    if (!questionData) return;
 
-    try {
-      // Call API to flag/delete the question
-      await apiClient.fetchJson(`/question/flag/${questionData.id}`, {
-        method: "DELETE",
-      });
-
-      toast.success("Question flagged and removed successfully");
-
-      // Clear the question and close modal
-      setQuestionData(null);
-      resetAnswerFeedback();
-      setHints([]);
-      setShowFlagModal(false);
-    } catch (error) {
-      console.error("Failed to flag question:", error);
-      toast.error("Failed to flag question. Please try again.");
-    }
-  }, [questionData, resetAnswerFeedback]);
-
-  const handleCancelFlag = useCallback(() => {
-    setShowFlagModal(false);
-  }, []);
 
   const getHintThrottled = useMemo(
     () =>
@@ -1052,18 +1016,11 @@ export default function EthArenaPage() {
                   Questions
                 </h3>
                 <div className="flex flex-row gap-2">
-                  {questionData?.aiGen && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={handleFlagQuestion}
-                      variant="outline"
-                      className="border border-orange-500/60 bg-orange-600/20 text-xs uppercase tracking-[0.3em] text-orange-200 hover:bg-orange-600/40"
-                    >
-                      <Flag className="w-3 h-3 mr-1" />
-                      Flag
-                    </Button>
-                  )}
+                  {questionData?.aiGen && <FlagDialog questionId={questionData.id} onFlagged={() => {
+                    setQuestionData(null);
+                    setHints([]);
+                    resetAnswerFeedback();
+                  }} />}
                   <Button
                     type="button"
                     size="sm"
@@ -1211,37 +1168,6 @@ export default function EthArenaPage() {
         )}
       </div>
 
-      {/* Flag Question Confirmation Modal */}
-      <Dialog open={showFlagModal} onOpenChange={setShowFlagModal}>
-        <DialogContent className="bg-neutral-900 border-neutral-800 text-neutral-100">
-          <DialogHeader>
-            <DialogTitle className="text-xl font-semibold text-red-300">
-              Flag Question
-            </DialogTitle>
-            <DialogDescription className="text-neutral-400">
-              This will remove the question and flag it for review. This action
-              cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="flex gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleCancelFlag}
-              className="border-neutral-700 bg-neutral-800 text-neutral-100 hover:bg-neutral-700"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              onClick={handleConfirmFlag}
-              className="border border-red-500/60 bg-red-600/80 text-neutral-50 hover:bg-red-500"
-            >
-              Confirm Flag
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
