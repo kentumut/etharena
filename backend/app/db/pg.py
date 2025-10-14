@@ -1,6 +1,8 @@
 import asyncpg
-import asyncio
 import os
+from logging import getLogger
+
+_logger = getLogger(__name__)
 
 DB_CONFIG = {
     "user": os.environ.get("POSTGRES_USER", "postgres"),
@@ -17,11 +19,13 @@ async def init_pg_db() -> None:
     global pool
     if pool is None:
         try:
-            print("Initializing PostgreSQL database...")
-            print(
+            _logger.info("Initializing PostgreSQL database...")
+            _logger.info(
                 f"Attempting to connect to PostgreSQL at {DB_CONFIG['host']}:{DB_CONFIG['port']}"
             )
-            print(f"Database: {DB_CONFIG['database']}, User: {DB_CONFIG['user']}")
+            _logger.info(
+                f"Database: {DB_CONFIG['database']}, User: {DB_CONFIG['user']}"
+            )
 
             pool = await asyncpg.create_pool(
                 user=DB_CONFIG["user"],
@@ -34,7 +38,7 @@ async def init_pg_db() -> None:
                 command_timeout=60,
             )
 
-            print("PostgreSQL connection pool established successfully")
+            _logger.info("PostgreSQL connection pool established successfully")
 
             # Create tables if they don't exist using a connection from the pool
             async with pool.acquire() as conn:
@@ -49,7 +53,7 @@ async def init_pg_db() -> None:
                     )
                 """)
 
-                print("Answers table created/verified")
+                _logger.info("Answers table created/verified")
 
                 # Create index on user_id for faster queries
                 await conn.execute("""
@@ -61,12 +65,14 @@ async def init_pg_db() -> None:
                     CREATE INDEX IF NOT EXISTS idx_answers_question_id ON answers(question_id)
                 """)
 
-                print("Database indexes created/verified")
+                _logger.info("Database indexes created/verified")
 
-            print("PostgreSQL initialization completed successfully")
+            _logger.info("PostgreSQL initialization completed successfully")
 
         except Exception as e:
-            print(f"Failed to initialize PostgreSQL: {type(e).__name__}: {str(e)}")
+            _logger.error(
+                f"Failed to initialize PostgreSQL: {type(e).__name__}: {str(e)}"
+            )
             pool = None
             raise
 

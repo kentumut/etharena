@@ -1,6 +1,13 @@
+from contextlib import asynccontextmanager
+import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from contextlib import asynccontextmanager
+
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+)
+
 
 from .api import routers
 from .config import app_settings
@@ -13,7 +20,6 @@ from .ai import client
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     initialize_db()
-    print("Initializing PostgreSQL database...")
     await init_pg_db()
     yield
     close_db()

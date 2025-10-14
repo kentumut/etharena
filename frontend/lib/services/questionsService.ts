@@ -114,9 +114,6 @@ export async function generateQuestion({
         type: source.type || "image/png",
       });
 
-  console.log("File to send :", fileToSend.size);
-  console.log("File to send type :", fileToSend.type);
-
   const formData = new FormData();
   formData.append("file", fileToSend, fileToSend.name);
 
@@ -196,7 +193,6 @@ export async function checkAnswer(params: {
       // @ts-ignore
       expected = expectedAnswer.value;
     }
-    console.log(userAnswer, expected);
     switch (answerType) {
       case "numeric":
         return normalizeAnswer(userAnswer) === normalizeAnswer(expected);
