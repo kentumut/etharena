@@ -6,7 +6,7 @@ import "katex/dist/katex.min.css";
 
 export const LatexRenderer = ({ text }) => {
   return (
-    <div className="p-6 text-neutral-100 latex-content text-lg leading-relaxed">
+    <div className="text-neutral-100 latex-content text-lg leading-relaxed">
       <ReactMarkdown remarkPlugins={[remarkMath]} rehypePlugins={[rehypeKatex]}>
         {text}
       </ReactMarkdown>

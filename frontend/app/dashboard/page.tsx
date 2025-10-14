@@ -3,16 +3,17 @@
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { isBoolean, throttle } from "lodash";
-import { Flag, MinusIcon, PlusIcon, Upload, X } from "lucide-react";
+import { Flag, MinusIcon, PlusIcon, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
-import type { ChangeEvent, DragEvent, MouseEvent, WheelEvent } from "react";
+import type { ChangeEvent, MouseEvent, WheelEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { LatexRenderer } from "@/components/LatexRenderer";
 import MathLoader from "@/components/MathLoader";
 import { FeedbackDialog } from "@/components/feedback";
+import { PdfUpload } from "@/components/pdf-upload";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -60,28 +61,38 @@ type PageSelection = SelectionRect & { page: number };
 const pageSpacing = 32;
 const renderScale = 1.5;
 
+const clampScale = (value: number) => Math.min(Math.max(Number(value.toFixed(2)), 0.5), 3);
+
 export default function EthArenaPage() {
   const { greeting, isLoading: isGreetingLoading } = useGreeting()
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
+
   const [pdfName, setPdfName] = useState<string | null>(null);
+  const [pdfScale, setPdfScale] = useState(1);
+  const [isLoadingPdf, setIsLoadingPdf] = useState(false);
+
   const [renderedPages, setRenderedPages] = useState<RenderedPage[]>([]);
+  const pdfUploaded = useMemo(() => renderedPages.length > 0, [renderedPages]);
+  const pageRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const pdfContainerRef = useRef<HTMLDivElement | null>(null);
+
   const [selections, setSelections] = useState<PageSelection[]>([]);
   const [currentSelection, setCurrentSelection] =
     useState<PageSelection | null>(null);
   const [selectionConfirmed, setSelectionConfirmed] = useState(false);
+
   const [questionData, setQuestionData] = useState<Question | null>(null);
-  const [questionError, setQuestionError] = useState<string | null>(null);
   const [isGeneratingQuestion, setIsGeneratingQuestion] = useState(false);
+
   const [isCheckingAnswer, setIsCheckingAnswer] = useState(false);
   const [isAnswerCorrect, setIsAnswerCorrect] = useState<boolean | null>(null);
+
   const [showSolution, setShowSolution] = useState(false);
+
   const [hints, setHints] = useState<string[]>([]);
   const [isLoadingHint, setIsLoadingHint] = useState(false);
-  const [pdfScale, setPdfScale] = useState(1);
-  const pdfContainerRef = useRef<HTMLDivElement | null>(null);
+
   const [showFlagModal, setShowFlagModal] = useState(false);
-  const pageRefs = useRef<Record<number, HTMLDivElement | null>>({});
+
   const [numericAnswer, setNumericAnswer] = useState("");
   const [trueFalseAnswer, setTrueFalseAnswer] = useState<"True" | "False" | "">(
     "",
@@ -89,6 +100,12 @@ export default function EthArenaPage() {
   const [multiChoiceSelections, setMultiChoiceSelections] = useState<number[]>(
     [],
   );
+  const currentAnswerType = questionData?.answerType ?? AnswerType.OPENENDED;
+  const multiChoiceOptions = useMemo(() => {
+    if (!questionData?.answerOptions) return [];
+    return questionData.answerOptions;
+  }, [questionData?.answerOptions]);
+
   const resetPdfState = useCallback(() => {
     setRenderedPages([]);
     setSelections([]);
@@ -96,7 +113,7 @@ export default function EthArenaPage() {
     setCurrentSelection(null);
     setSelectionConfirmed(false);
     setQuestionData(null);
-    setQuestionError(null);
+    setIsLoadingPdf(false);
     resetAnswerFeedback();
   }, []);
 
@@ -110,16 +127,6 @@ export default function EthArenaPage() {
       setEditorContent(editor.getText());
     },
   });
-  const currentAnswerType = questionData?.answerType ?? AnswerType.OPENENDED;
-  const multiChoiceOptions = useMemo(() => {
-    if (!questionData?.answerOptions) return [];
-    return questionData.answerOptions;
-  }, [questionData?.answerOptions]);
-
-  const clampScale = useCallback(
-    (value: number) => Math.min(Math.max(Number(value.toFixed(2)), 0.5), 3),
-    [],
-  );
 
   const loadImage = useCallback((src: string) => {
     return new Promise<HTMLImageElement>((resolve, reject) => {
@@ -130,7 +137,6 @@ export default function EthArenaPage() {
       image.src = src;
     });
   }, []);
-  const pdfUploaded = useMemo(() => renderedPages.length > 0, [renderedPages]);
 
   const createSelectionFile = useCallback(
     async (selection: PageSelection) => {
@@ -216,7 +222,7 @@ export default function EthArenaPage() {
       setSelections([]);
       setCurrentSelection(null);
       setSelectionConfirmed(false);
-      setPdfScale(1);
+      setPdfScale(0.8);
     } catch (err) {
       console.error("Failed to process PDF", err);
       toast.error("Could not render this PDF. Please try another file.");
@@ -266,6 +272,7 @@ export default function EthArenaPage() {
     (event: WheelEvent<HTMLDivElement>) => {
       if (event.ctrlKey || event.metaKey) {
         event.preventDefault();
+        event.stopPropagation();
         const delta = -event.deltaY / 500;
         if (Math.abs(delta) > 0) {
           zoomBy(delta, {
@@ -283,27 +290,10 @@ export default function EthArenaPage() {
   );
 
   const handleFileSelection = useCallback(
-    (files: FileList | null | undefined) => {
-      if (!files || files.length === 0) {
-        return;
-      }
-
-      const file = files[0];
-      const isPdf =
-        file.type === "application/pdf" ||
-        file.name.toLowerCase().endsWith(".pdf");
-
-      if (!isPdf) {
-        toast.warning("Please upload a PDF file");
-        return;
-      }
-
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
+    (file: File) => {
+      setIsLoadingPdf(true);
       setPdfName(file.name);
       setQuestionData(null);
-      setQuestionError(null);
       void file
         .arrayBuffer()
         .then((buffer) => {
@@ -313,36 +303,15 @@ export default function EthArenaPage() {
           console.error("Failed to read PDF file", err);
           toast.error("Could not read this PDF file.");
           setRenderedPages([]);
-        });
+          setIsLoadingPdf(false);
+        })
     },
     [renderPdfDocument],
   );
 
-  const handleDrop = useCallback(
-    (event: DragEvent<HTMLDivElement>) => {
-      event.preventDefault();
-      setIsDragging(false);
-      handleFileSelection(event.dataTransfer?.files);
-    },
-    [handleFileSelection],
-  );
-
-  const handleDragOver = useCallback(
-    (event: DragEvent<HTMLDivElement>) => {
-      event.preventDefault();
-      if (!isDragging) {
-        setIsDragging(true);
-      }
-    },
-    [isDragging],
-  );
-
-  const handleDragLeave = useCallback((event: DragEvent<HTMLDivElement>) => {
-    const nextTarget = event.relatedTarget as Node | null;
-    if (!event.currentTarget.contains(nextTarget)) {
-      setIsDragging(false);
-    }
-  }, []);
+  useEffect(() => {
+    if (pdfUploaded) setIsLoadingPdf(false);
+  }, [pdfUploaded])
 
   const getRelativePosition = useCallback(
     (event: MouseEvent<HTMLDivElement>, pageNumber: number) => {
@@ -427,19 +396,19 @@ export default function EthArenaPage() {
 
   const generateQuestionForSelections = useCallback(async () => {
     if (renderedPages.length === 0 || selections.length === 0) {
-      setQuestionError("Highlight a region before generating a question.");
+      toast.error("Highlight a region before generating a question.");
       return;
     }
     try {
       setIsGeneratingQuestion(true);
-      setQuestionError(null);
+      toast.dismiss();
       const targetSelection = selections[0];
       const file = await createSelectionFile(targetSelection);
       const question = await generateQuestion({ source: file });
       setQuestionData(question);
     } catch (err) {
       console.error("Failed to generate question", err);
-      setQuestionError(
+      toast.error(
         err instanceof Error ? err.message : "Failed to generate question",
       );
     } finally {
@@ -463,7 +432,6 @@ export default function EthArenaPage() {
     setCurrentSelection(null);
     setSelectionConfirmed(false);
     setQuestionData(null);
-    setQuestionError(null);
     resetAnswerFeedback();
     setHints([]);
     setIsGeneratingQuestion(false);
@@ -518,10 +486,6 @@ export default function EthArenaPage() {
     if (!questionData) return;
     const userAnswer = getUserAnswer();
     try {
-      console.log(
-        "Checking answer with expected answer:",
-        questionData.answer?.value,
-      );
       setIsCheckingAnswer(true);
       const result = await checkAnswer({
         questionId: questionData.id,
@@ -531,21 +495,6 @@ export default function EthArenaPage() {
       });
       setIsAnswerCorrect(result);
       setShowSolution(false);
-
-      // TODO: Call feedback generator and cache result
-      // // Get feedback for open-ended questions
-      // if (questionData.answerType === AnswerType.OPENENDED) {
-      //   try {
-      //     const feedback = await getFeedback({
-      //       questionId: questionData.id,
-      //       userAnswer,
-      //     });
-      //     setFeedbackData(feedback);
-      //   } catch (error) {
-      //     console.error("Failed to get feedback:", error);
-      //   } finally {
-      //   }
-      // }
     } finally {
       setIsCheckingAnswer(false);
     }
@@ -602,7 +551,6 @@ export default function EthArenaPage() {
 
       // Clear the question and close modal
       setQuestionData(null);
-      setQuestionError(null);
       resetAnswerFeedback();
       setHints([]);
       setShowFlagModal(false);
@@ -648,7 +596,8 @@ export default function EthArenaPage() {
       if (
         event.key === "Enter" &&
         selections.length > 0 &&
-        renderedPages.length > 0
+        renderedPages.length > 0 &&
+        questionData === null
       ) {
         event.preventDefault();
         void handleConfirmSelections();
@@ -659,22 +608,42 @@ export default function EthArenaPage() {
     return () => window.removeEventListener("keydown", handleKey);
   }, [handleConfirmSelections, renderedPages.length, selections.length]);
 
+  // Prevent browser zoom on PDF container
+  useEffect(() => {
+    const container = pdfContainerRef.current;
+    if (!container) return;
+
+    const preventBrowserZoom = (event: globalThis.WheelEvent) => {
+      if (event.ctrlKey || event.metaKey) {
+        event.preventDefault();
+      }
+    };
+
+    container.addEventListener("wheel", preventBrowserZoom, { passive: false });
+    return () => {
+      container.removeEventListener("wheel", preventBrowserZoom);
+    };
+  }, [pdfUploaded]);
+
   useEffect(() => {
     if (selectionConfirmed && selections.length === 0) {
       setSelectionConfirmed(false);
       setQuestionData(null);
-      setQuestionError(null);
     }
   }, [selectionConfirmed, selections.length]);
 
-  useEffect(() => {
+  const resetAnswerState = useCallback(() => {
     setNumericAnswer("");
     setTrueFalseAnswer("");
     setMultiChoiceSelections([]);
     setIsCheckingAnswer(false);
     resetAnswerFeedback();
     setHints([]);
-  }, [editor, questionData?.id, resetAnswerFeedback]);
+  }, []);
+
+  useEffect(() => {
+    resetAnswerState();
+  }, [editor, questionData?.id, resetAnswerState]);
 
   useEffect(() => {
     setMultiChoiceSelections((prev) => {
@@ -775,15 +744,18 @@ export default function EthArenaPage() {
       case AnswerType.MULTIPLECHOICE: {
         if (!multiChoiceOptions || multiChoiceOptions.length === 0) {
           return (
-            <p className="text-sm text-neutral-500">
+            <p className="text-sm text-neutral-500 select-none">
               No options available for this question.
             </p>
           );
         }
 
         return (
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-4 h-full overflow-hidden">
+            <p className="text-[10px] uppercase tracking-[0.3em] text-neutral-400 ms-auto flex-shrink-0 select-none">
+              {multiChoiceOptions.length} options
+            </p>
+            <div className="flex flex-col gap-2 overflow-y-auto flex-1 min-h-0">
               {multiChoiceOptions.map((option, optionIndex) => {
                 const checkboxId = `multi-choice-${optionIndex}`;
                 const isChecked = multiChoiceSelections.includes(optionIndex);
@@ -822,7 +794,7 @@ export default function EthArenaPage() {
         }
         return (
           <div
-            className="min-h-[320px] text-left text-sm leading-relaxed text-neutral-100 focus:outline-none"
+            className="h-full text-left text-sm leading-relaxed text-neutral-100 focus:outline-none"
             onClick={() => editor.commands.focus()}
           >
             <EditorContent editor={editor} />
@@ -866,123 +838,110 @@ export default function EthArenaPage() {
             ETH Arena
           </span>
         </Link>
-        <div className="fixed top-6 right-6 z-20 text-red-600 font-bold">
+        <div className="fixed top-6 right-6 z-20 text-red-600 font-bold select-none">
           {isGreetingLoading ? "Loading..." : greeting}
         </div>
 
-        {!pdfUploaded && (
+        {!pdfUploaded && !isLoadingPdf && (
           <div className="flex flex-col flex-1 items-center gap-3 text-center">
             <h1
               id="main-title"
-              className="mb-0 mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl transform translate-y-6 sm:translate-y-8 lg:translate-y-10"
+              className="mb-0 mt-4 text-3xl font-bold tracking-tight text-foreground sm:text-4xl lg:text-5xl transform translate-y-6 sm:translate-y-8 lg:translate-y-10 select-none"
               style={{ textShadow: "0 2px 12px rgba(0,0,0,0.35)" }}
             >
               What are we studying together?
             </h1>
             <div className="mt-6 md:mt-8 flex w-full justify-center items-center min-h-[35vh] md:min-h-[45vh]">
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => fileInputRef.current?.click()}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    fileInputRef.current?.click();
-                  }
-                }}
-                onDragEnter={handleDragOver}
-                onDragOver={handleDragOver}
-                onDragLeave={handleDragLeave}
-                onDrop={handleDrop}
-                className={cn(
-                  "group relative w-full max-w-2xl h-[30vh] md:h-[38vh] rounded-2xl border-2 border-dashed bg-neutral-900/60 transition",
-                  "hover:bg-neutral-900/80 focus:outline-none focus:ring-2 focus:ring-neutral-500/30",
-                  isDragging
-                    ? "border-neutral-500 animate-pulse"
-                    : "border-neutral-700",
-                )}
-              >
-                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-3">
-                  <Upload
-                    className={cn(
-                      "h-8 w-8 transition text-neutral-400 group-hover:text-red-600",
-                    )}
-                  />
-                  <span
-                    className={`${geist.className} text-xl font-semibold text-neutral-200`}
-                  >
-                    Upload PDF
-                  </span>
-                  <span
-                    className={`${geist.className} text-sm text-neutral-500`}
-                  >
-                    Drag & drop your file here or click to browse
-                  </span>
-                </div>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="application/pdf,.pdf"
-                  onChange={(event) => handleFileSelection(event.target.files)}
-                  className="hidden"
-                />
-              </div>
+              <PdfUpload onFileSelect={handleFileSelection} />
             </div>
           </div>
         )}
 
-        {pdfUploaded && !selectionConfirmed && (
-          <div className="flex-1 flex flex-col mt-8 overflow-hidden">
-            <div className="flex-1 flex gap-6 justify-center overflow-hidden">
-              <div className="relative w-[48%] rounded-b-xl overflow-hidden">
-                {/* Fixed X button - outside scrollable area */}
-                <div
-                  className="absolute top-3 right-3 z-50"
-                  onClick={resetPdfState}
-                >
-                  <X className="w-8 h-8 text-gray-500 font-large cursor-pointer hover:text-gray-600 transition-colors duration-300" />
-                </div>
+        {isLoadingPdf && (
+          <div className="flex flex-col flex-1 items-center justify-center gap-4 text-center">
+            <MathLoader />
+            <p className="text-lg text-neutral-300 select-none">
+              Processing your PDF...
+            </p>
+          </div>
+        )}
 
+        {pdfUploaded && (
+          <div className="flex w-full flex-col flex-grow gap-6 lg:flex-row overflow-hidden h-full mt-4">
+            <div className="flex w-full flex-col gap-2 rounded-2xl border border-neutral-800/80 bg-black/40 p-5 shadow-[0_0_25px_rgba(239,68,68,0.2)] lg:w-1/2">
+              {/* Left Header */}
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-800/70 text-sm text-neutral-300 text-center grow">
+                <div className="flex items-center gap-3 w-2/3 justify-start text-start">
+                  <div
+                    onClick={resetPdfState}
+                  >
+                    <X className="w-8 h-8 text-gray-500 font-large cursor-pointer hover:text-gray-600 transition-colors duration-300" />
+                  </div>
+                  <p className="flex-1 truncate text-neutral-200 text-xl select-none" title={pdfName || undefined}>{pdfName || 'PDF Workspace'}</p>
+                </div>
+                <div className="flex flex-col items-end gap-1">
+                  <div className="flex gap-2 items-center select-none">
+                    <span className="text-xs uppercase tracking-[0.3em] text-red-300">
+                      Captured Regions
+                    </span>
+                    <span className="text-[14px] font-bold uppercase tracking-[0.2em] text-neutral-500">
+                      {selections.length}
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleClearSelections}
+                    disabled={selections.length === 0}
+                    className="border-neutral-800 text-xs uppercase tracking-[0.2em] text-neutral-300 hover:border-red-400/60 hover:text-red-200"
+                  >
+                    Reset
+                  </Button>
+                </div>
+              </div>
+              {/* Left Side PDF Viewer */}
+              <div className="relative w-full overflow-hidden">
                 {/* Fixed zoom controls - outside scrollable area */}
-                <div className=" z-50 flex w-full items-center gap-1 px-3 py-1 text-[10px] uppercase tracking-[0.35em] text-neutral-300 bg-black/40 rounded-t-xl">
+
+                <div className="absolute bottom-2 right-2 z-50 flex items-center gap-1 px-3 py-1 text-[10px] uppercase tracking-[0.35em] text-neutral-300 bg-black/70 rounded-xl">
                   <Button
                     type="button"
                     size="sm"
                     variant="ghost"
                     onClick={() => zoomBy(-0.1)}
-                    className="h-10 w-10 text-neutral-200  hover:text-red-500 transition-colors duration-300"
+                    className="h-6 w-6 text-neutral-200  hover:text-red-500 transition-colors duration-300"
                   >
                     <MinusIcon className="w-6 h-6" />
                   </Button>
-                  <p className="px-1 text-[13px]">
+                  {/* Add tooltip */}
+                  <Button
+                    aria-label="Reset zoom"
+                    title="Reset zoom"
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 px-2 hover:text-red-500 !bg-transparent !hover:bg-transparent transition-colors duration-300 text-[14px] tracking-[0.1em]" onClick={() => zoomTo(1)}
+                  >
                     {Math.round(pdfScale * 100)}%
-                  </p>
+                  </Button>
                   <Button
                     type="button"
                     size="sm"
                     variant="ghost"
                     color="red"
                     onClick={() => zoomBy(0.1)}
-                    className="h-10 w-10 text-neutral-200 hover:text-red-500 transition-colors duration-300"
+                    className="h-6 w-6 text-neutral-200 hover:text-red-500 transition-colors duration-300"
                   >
                     <PlusIcon className="w-6 h-6" />
                   </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => zoomTo(1)}
-                    className="h-6 px-2 hover:text-red-500 !bg-transparent !hover:bg-transparent transition-colors duration-300 text-[16px] tracking-[0.2em]"
-                  >
-                    RESET
-                  </Button>
                 </div>
-
                 <div
                   ref={pdfContainerRef}
-                  className="relative flex flex-col bg-black/40 overflow-hidden overflow-y-auto h-full rounded-b-xl rounded-t-none"
+                  className="relative flex flex-col bg-black/40 overflow-hidden overflow-y-auto h-full"
                   onWheel={handleWheelZoom}
                 >
+
                   <div
                     className="relative mx-auto flex flex-col"
                     style={{
@@ -1042,7 +1001,6 @@ export default function EthArenaPage() {
                               onMouseMove={handleSelectMove}
                               onMouseUp={handleSelectEnd}
                               onMouseLeave={handleSelectEnd}
-                              onWheel={handleWheelZoom}
                             >
                               {pageSelections.map((selection, idx) => (
                                 <div
@@ -1085,203 +1043,71 @@ export default function EthArenaPage() {
                   </div>
                 </div>
               </div>
-              <div
-                className={`max-w-1/3 ${geist.className} flex flex-col gap-3 border-neutral-800/80 bg-black/40 px-6 py-6 text-sm text-neutral-300 r`}
-              >
-                <div className="flex w-full p-2 justify-end">
-                  {pdfName ? (
-                    <span className="text-neutral-200 text-xl">{pdfName}</span>
-                  ) : (
-                    <span className="text-xs uppercase tracking-[0.4em] text-red-400 text-xl">
-                      PDF Workspace
-                    </span>
+            </div>
+
+            <div className="w-1/2 h-full rounded-2xl border border-neutral-800 bg-black/40 p-5 shadow-[0_0_25px_rgba(239,68,68,0.2)] flex flex-col grow min-h-0">
+              {/* Right Side Header */}
+              <div className="flex flex-row justify-between flex-0 mb-4">
+                <h3 className="text-sm font-semibold uppercase tracking-[0.3em] text-red-300 select-none">
+                  Questions
+                </h3>
+                <div className="flex flex-row gap-2">
+                  {questionData?.aiGen && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleFlagQuestion}
+                      variant="outline"
+                      className="border border-orange-500/60 bg-orange-600/20 text-xs uppercase tracking-[0.3em] text-orange-200 hover:bg-orange-600/40"
+                    >
+                      <Flag className="w-3 h-3 mr-1" />
+                      Flag
+                    </Button>
                   )}
-                </div>
-
-                <div
-                  className={`${geist.className} space-y-3 px-5 pt-4 text-left text-sm text-neutral-400`}
-                >
-                  <p>
-                    Click and drag to highlight any area of the PDF. Click a
-                    highlight to delete it.
-                  </p>
-                  <p>
-                    Use the zoom controls or Ctrl/Cmd + scroll to zoom. Press{" "}
-                    <span className="text-red-300">Enter</span> or hit Confirm
-                    to send selected areas to the note editor.
-                  </p>
-
-                  <div
-                    className={`h-[4rem] ${selections.length && "border-t"} border-neutral-800/70 px-5 py-3 text-xs text-neutral-400`}
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleGenerateQuestion}
+                    disabled={
+                      isGeneratingQuestion ||
+                      selections.length === 0 ||
+                      renderedPages.length === 0
+                    }
+                    className="border border-red-500/60 bg-red-600/80 text-xs uppercase tracking-[0.3em] text-neutral-50 hover:bg-red-500 disabled:cursor-not-allowed disabled:border-neutral-800 disabled:bg-neutral-900/40 disabled:text-neutral-500"
                   >
-                    {selections.length > 0
-                      ? `${selections.length} area${selections.length > 1 ? "s" : ""}
-                    marked. Capture more or press Confirm.`
-                      : null}
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-end gap-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={handleClearSelections}
-                      disabled={selections.length === 0}
-                      className="text-sm uppercase tracking-[0.2em] "
-                    >
-                      Reset
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={handleConfirmSelections}
-                      disabled={selections.length === 0}
-                      className="text-sm uppercase tracking-[0.2em]"
-                    >
-                      Confirm
-                    </Button>
-                  </div>
+                    {isGeneratingQuestion
+                      ? "Generating…"
+                      : <div className="flex items-center gap-4 px-2 py-1"><Sparkles /> Generate</div>}
+                  </Button>
                 </div>
               </div>
-            </div>
-          </div>
-        )}
-        {pdfUploaded && selectionConfirmed && (
-          <div className="mt-8 flex w-full flex-col flex-grow gap-6 lg:flex-row">
-            <div className="flex w-full flex-col gap-5 rounded-2xl border border-neutral-800 bg-black/30 p-5 shadow-[0_0_25px_rgba(239,68,68,0.2)] lg:w-1/2">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-800/70 pb-3 text-sm text-neutral-300">
-                <div className="flex gap-1 text-center items-center">
-                  <span className="text-xs uppercase tracking-[0.3em] text-red-300">
-                    Captured Regions
-                  </span>
-                  <span className="ml-2 text-[14px] font-bold uppercase tracking-[0.5em] text-neutral-500">
-                    {selections.length}
-                  </span>
+
+              {questionData === null && !isGeneratingQuestion &&
+                <div className="text-sm text-neutral-400 items-center w-full flex-1 justify-center mt-8">
+                  <div className="text-center select-none">
+                    {selections.length === 0 ? <p>
+                      Highlight some areas on the PDF to start generation.
+                    </p> : <p>
+                      Hit <span className="text-red-300">Enter</span> or generate button to start.
+                    </p>}
+                  </div>
+                </div>}
+
+              {isGeneratingQuestion && (
+                <div className="flex-1 flex grow justify-center items-center">
+                  <MathLoader />
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleClearSelections}
-                  className="border-neutral-800 text-xs uppercase tracking-[0.3em] text-neutral-300 hover:border-red-400/60 hover:text-red-200"
-                >
-                  Reset
-                </Button>
-              </div>
-              <div className="flex max-h-[520px] flex-col gap-4 overflow-auto pr-2 text-left">
-                {selections.map((rect, index) => {
-                  const normalized = normalizeRect(rect);
-                  const pageData = renderedPages.find(
-                    (page) => page.page === rect.page,
-                  );
-                  if (!pageData) return null;
-
-                  const maxPreviewWidth = 360;
-                  const scale = Math.min(1, maxPreviewWidth / pageData.width);
-                  const displayWidth = Math.max(pageData.width * scale, 200);
-                  const displayHeight = pageData.height * scale;
-
-                  const highlightStyle = {
-                    top: normalized.top * scale,
-                    left: normalized.left * scale,
-                    width: normalized.width * scale,
-                    height: normalized.height * scale,
-                  } as const;
-
-                  return (
-                    <button
-                      type="button"
-                      key={`preview-${index}`}
-                      onClick={() => handleRemoveSelection(index)}
-                      className="group flex flex-col items-center gap-2 text-left"
-                    >
-                      <div
-                        className={cn(
-                          "relative mx-auto overflow-hidden rounded-xl bg-black/70 transition",
-                          isAnswerCorrect === true
-                            ? "border-2 border-green-500/80"
-                            : isAnswerCorrect === false
-                              ? "border-2 border-red-500/80"
-                              : "border border-neutral-800 group-hover:border-red-400",
-                        )}
-                        style={{ width: displayWidth, height: displayHeight }}
-                      >
-                        <img
-                          src={pageData.dataUrl}
-                          alt={`Page ${rect.page} preview`}
-                          width={displayWidth}
-                          height={displayHeight}
-                          className="block w-full h-full select-none"
-                          style={{
-                            width: displayWidth,
-                            height: displayHeight,
-                            objectFit: "cover",
-                          }}
-                        />
-                        <div
-                          className="pointer-events-none absolute border-2 border-red-500/80"
-                          style={highlightStyle}
-                        />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="w-full rounded-2xl border border-neutral-800 bg-black/30 p-5 shadow-[0_0_25px_rgba(239,68,68,0.2)] lg:w-1/2 h-full">
-              <div className="mb-4 space-y-4 flex flex-col flex-grow">
-                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                  <div>
-                    <h3 className="text-sm font-semibold uppercase tracking-[0.3em] text-red-300">
-                      Questions
-                    </h3>
-                  </div>
-                  <div className="flex gap-2">
-                    {questionData?.aiGen && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={handleFlagQuestion}
-                        variant="outline"
-                        className="border border-orange-500/60 bg-orange-600/20 text-xs uppercase tracking-[0.3em] text-orange-200 hover:bg-orange-600/40"
-                      >
-                        <Flag className="w-3 h-3 mr-1" />
-                        Flag
-                      </Button>
-                    )}
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={handleGenerateQuestion}
-                      disabled={
-                        isGeneratingQuestion ||
-                        selections.length === 0 ||
-                        renderedPages.length === 0
-                      }
-                      className="border border-red-500/60 bg-red-600/80 text-xs uppercase tracking-[0.3em] text-neutral-50 hover:bg-red-500 disabled:cursor-not-allowed disabled:border-neutral-800 disabled:bg-neutral-900/40 disabled:text-neutral-500"
-                    >
-                      {isGeneratingQuestion
-                        ? "Generating…"
-                        : "Generate from PDF"}
-                    </Button>
-                  </div>
-                </div>
-                {isGeneratingQuestion && (
-                  <div className="flex items-center justify-center py-8">
-                    <MathLoader />
-                  </div>
-                )}
-                {!isGeneratingQuestion && questionData?.question && (
-                  <div className="rounded-xl border border-neutral-800 bg-neutral-900/70 p-3 text-left relative">
-                    {/* <p className={`${geist.className} text-xs uppercase tracking-[0.3em] text-neutral-400`}>
-                      Generated Question
-                    </p> */}
-                    <LatexRenderer text={questionData.question}></LatexRenderer>
+              )}
+              {/* Question-Answer Component */}
+              {!isGeneratingQuestion && (questionData !== null) && (
+                <div className="flex flex-col gap-3 overflow-hidden flex-1">
+                  <div className="rounded-xl border border-neutral-800 bg-neutral-700/80 p-3 text-left relative flex-shrink-0">
+                    <div className="overflow-y-auto max-h-48 p-2">
+                      <LatexRenderer text={questionData.question} />
+                    </div>
                     <div
                       className={cn(
-                        "absolute bottom-2 right-2 px-2 py-1 rounded text-[10px] uppercase tracking-wider font-semibold",
+                        "absolute bottom-2 right-4 px-2 py-1 rounded text-[10px] uppercase tracking-wider font-semibold",
                         questionData.aiGen
                           ? "bg-purple-500/20 text-purple-300 border border-purple-500/40"
                           : "bg-blue-500/20 text-blue-300 border border-blue-500/40",
@@ -1290,58 +1116,51 @@ export default function EthArenaPage() {
                       {questionData.aiGen ? "AI" : "Real Exam"}
                     </div>
                   </div>
-                )}
-              </div>
-              <div
-                className={
-                  renderAnswerInput() !== null
-                    ? cn(
-                      "rounded-xl border p-4",
+                  <div
+                    className={cn(
+                      "rounded-xl border p-4 flex flex-col min-h-0 flex-shrink-0 bg-neutral-950/80 flex-1 overflow-hidden",
                       isAnswerCorrect === true
-                        ? "border-green-500/80 bg-neutral-950/80"
+                        ? "border-green-500/80"
                         : isAnswerCorrect === false
-                          ? "border-red-500/80 bg-neutral-950/80"
-                          : "border-neutral-800 bg-neutral-950/80",
+                          ? "border-red-500/80 "
+                          : questionData.answerType === AnswerType.OPENENDED ? "border" : "border-transparent",
                     )
-                    : ""
-                }
-              >
-                {renderAnswerInput()}
-              </div>
-              {showSolution && questionData && questionData.answer ? (
-                <div className="mt-3 rounded-xl border border-neutral-800 bg-neutral-900/70 p-3 text-left">
-                  <p
-                    className={`${geist.className} text-xs uppercase tracking-[0.3em] text-neutral-400`}
+                    }
                   >
-                    Solution
-                  </p>
-                  <p
-                    className={`${geist.className} mt-2 text-sm text-neutral-100 whitespace-pre-wrap`}
-                  >
-                    {questionData.answer?.value}
-                  </p>
-                </div>
-              ) : (
-                <div className="flex flex-col grow overflow-y-auto max-h-40">
-                  {hints.reverse().map((hint, index) => (
-                    <div
-                      key={index}
-                      className="mt-2 rounded-lg border border-neutral-800 bg-neutral-900/70 p-2 text-left"
-                    >
+                    {renderAnswerInput()}
+                  </div>
+                  {showSolution ? (
+                    <div className="rounded-xl border border-neutral-800 bg-neutral-900/70 p-3 text-left overflow-y-auto flex-shrink-0 max-h-48">
                       <p
-                        className={`${geist.className} text-[10px] uppercase tracking-[0.3em] text-neutral-400 m-1`}
+                        className={`${geist.className} text-xs uppercase tracking-[0.3em] text-neutral-400`}
                       >
-                        Hint {index + 1}
+                        Solution
                       </p>
-                      <LatexRenderer text={hint} />
+                      <p
+                        className={`${geist.className} mt-2 text-sm text-neutral-100 whitespace-pre-wrap`}
+                      >
+                        {questionData.answer?.value}
+                      </p>
                     </div>
-                  ))}
-                </div>
-              )}
+                  ) : hints.length > 0 && (
+                    <div className="flex flex-col gap-2 overflow-y-auto flex-shrink-0 max-h-1/4">
+                      {hints.reverse().map((hint, index) => (
+                        <div
+                          key={index}
+                          className="rounded-lg border border-neutral-800 bg-neutral-900/70 p-2 text-left"
+                        >
+                          <p
+                            className={`${geist.className} text-[10px] uppercase tracking-[0.3em] text-neutral-400 m-1`}
+                          >
+                            Hint {index + 1}
+                          </p>
+                          <LatexRenderer text={hint} />
+                        </div>
+                      ))}
+                    </div>
+                  )}
 
-              {questionData && (
-                <div className="flex flex-col flex-grow justify-end">
-                  <div className="mt-3 mb-0 flex items-end justify-between gap-3 flex-wrap">
+                  <div className="flex items-end justify-between gap-3 flex-wrap">
                     <div className="flex items-center gap-2">
                       <Button
                         type="button"
@@ -1364,7 +1183,6 @@ export default function EthArenaPage() {
                       </Button>
                     </div>
                     <div className="flex flex-row gap-2">
-
                       {isBoolean(isAnswerCorrect) && (
                         // Show feedback button if answer was checked
                         <FeedbackDialog

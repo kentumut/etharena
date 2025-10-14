@@ -11,7 +11,7 @@ import { toast } from "sonner";
 
 export function FeedbackDialog({ question, userAnswer }: { question: Question, userAnswer: QuestionAnswer }) {
     const [feedbackData, setFeedbackData] = useState<Feedback | null>(null);
-    const [isOpen, setIsOpen] = useState(true);
+    const [isOpen, setIsOpen] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
 
     // Cache key to prevent unnecessary refetches
@@ -53,37 +53,37 @@ export function FeedbackDialog({ question, userAnswer }: { question: Question, u
                     variant="outline"
                     className="border border-neutral-700 bg-neutral-900 text-neutral-100 hover:bg-neutral-800"
                 >
-                    View Detailed Feedback
+                    View Feedback
                 </Button>
             </DialogTrigger>
-            <DialogContent className="max-h-4/5 overflow-y-hidden bg-neutral-950 border-neutral-800 text-neutral-100 min-h-[80%] min-w-[80%] max-w-none rounded-none">
-                <DialogHeader>
+            <DialogContent className="bg-neutral-950 border-neutral-800 text-neutral-100 max-w-[80vw] min-w-[80vw] max-h-[80vh] min-h-[80vh] flex flex-col overflow-hidden">
+                <DialogHeader className="flex-shrink-0">
                     <DialogTitle className="text-xl font-semibold text-red-300">
-                        Detailed Feedback
+                        Feedback
                     </DialogTitle>
                     <DialogDescription className="text-neutral-400">
                         Review your answer and receive AI-powered feedback
                     </DialogDescription>
                 </DialogHeader>
-                <div className="flex flex-col space-y-6 p-4 overflow-y-auto w-full h-full">
-                    <div className="flex flex-row w-full gap-4" >
-                        <div className="w-[60%] flex flex-col gap-4">
+                <div className="flex-1 overflow-y-auto min-h-0 p-4">
+                    <div className="flex flex-row w-full gap-4 h-full min-h-0" >
+                        <div className="w-[60%] flex flex-col gap-4 min-h-0 overflow-y-auto">
                             {/* Question Section */}
-                            <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-4">
+                            <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-4 flex-shrink-0">
                                 <h3 className="text-xs uppercase tracking-[0.2em] text-neutral-400 mb-2">
                                     Question
                                 </h3>
-                                <div className="text-sm text-neutral-100">
+                                <div className="text-sm text-neutral-100 overflow-y-auto max-h-64">
                                     <LatexRenderer text={question.question} />
                                 </div>
                             </div>
 
                             {/* Your Answer Section */}
-                            <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-4">
+                            <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-4 flex-shrink-0">
                                 <h3 className="text-xs uppercase tracking-[0.2em] text-neutral-400 mb-2">
                                     Your Answer
                                 </h3>
-                                <div className="text-sm text-neutral-100 whitespace-pre-wrap mb-4">
+                                <div className="text-sm text-neutral-100 whitespace-pre-wrap mb-4 overflow-y-auto max-h-32">
                                     {userAnswer.value || "No answer provided"}
                                 </div>
 
@@ -93,7 +93,7 @@ export function FeedbackDialog({ question, userAnswer }: { question: Question, u
                                         <h3 className="text-xs uppercase tracking-[0.2em] text-neutral-400 mb-2">
                                             Correct Answer
                                         </h3>
-                                        <div className="text-sm text-neutral-100 whitespace-pre-wrap">
+                                        <div className="text-sm text-neutral-100 whitespace-pre-wrap overflow-y-auto max-h-32">
                                             {question.answer.value}
                                         </div>
                                     </>
@@ -102,8 +102,8 @@ export function FeedbackDialog({ question, userAnswer }: { question: Question, u
                         </div>
 
                         {/* Feedback Section */}
-                        <div className="w-[40%] rounded-lg border border-neutral-800 bg-neutral-900/50 p-4 space-y-4">
-                            <h3 className="text-xs uppercase tracking-[0.2em] text-red-300 mb-3">
+                        <div className="w-[40%] rounded-lg border border-neutral-800 bg-neutral-900/50 p-4 flex flex-col min-h-0 overflow-hidden">
+                            <h3 className="text-xs uppercase tracking-[0.2em] text-red-300 mb-3 flex-shrink-0">
                                 AI Feedback
                             </h3>
                             {isLoading && (
@@ -114,7 +114,7 @@ export function FeedbackDialog({ question, userAnswer }: { question: Question, u
                             )}
 
                             {!isLoading && feedbackData && (
-                                <>
+                                <div className="flex flex-col gap-4 overflow-y-auto flex-1 min-h-0 pr-2">
                                     {/* Comparison Result */}
                                     <div >
                                         <h4 className="text-xs font-semibold text-neutral-400 mb-1">
@@ -158,7 +158,7 @@ export function FeedbackDialog({ question, userAnswer }: { question: Question, u
                                             </p>
                                         </div>
                                     )}
-                                </>
+                                </div>
                             )}
                         </div>
                     </div>
