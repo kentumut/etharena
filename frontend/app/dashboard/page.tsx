@@ -97,17 +97,6 @@ export default function EthArenaPage() {
     return questionData.answerOptions;
   }, [questionData?.answerOptions]);
 
-  const resetPdfState = useCallback(() => {
-    setRenderedPages([]);
-    setSelections([]);
-    setPdfName(null);
-    setCurrentSelection(null);
-    setSelectionConfirmed(false);
-    setQuestionData(null);
-    setIsLoadingPdf(false);
-    resetAnswerFeedback();
-  }, []);
-
   const [editorContent, setEditorContent] = useState("");
 
   const editor = useEditor({
@@ -118,6 +107,30 @@ export default function EthArenaPage() {
       setEditorContent(editor.getText());
     },
   });
+
+  const resetAnswerState = useCallback(() => {
+    setNumericAnswer("");
+    setTrueFalseAnswer("");
+    setMultiChoiceSelections([]);
+    setIsAnswerCorrect(null);
+    setShowSolution(false);
+    setIsCheckingAnswer(false);
+    setHints([]);
+    if (editor) {
+      editor.commands.setContent("");
+    }
+  }, [editor]);
+
+  const resetPdfState = useCallback(() => {
+    setRenderedPages([]);
+    setSelections([]);
+    setPdfName(null);
+    setCurrentSelection(null);
+    setSelectionConfirmed(false);
+    setQuestionData(null);
+    setIsLoadingPdf(false);
+    resetAnswerState();
+  }, [resetAnswerState]);
 
   const loadImage = useCallback((src: string) => {
     return new Promise<HTMLImageElement>((resolve, reject) => {
@@ -413,27 +426,14 @@ export default function EthArenaPage() {
     void generateQuestionForSelections();
   }, [generateQuestionForSelections, renderedPages.length, selections.length]);
 
-  const resetAnswerFeedback = useCallback(() => {
-    setIsAnswerCorrect(null);
-    setShowSolution(false);
-  }, []);
-
   const handleClearSelections = useCallback(() => {
     setSelections([]);
     setCurrentSelection(null);
     setSelectionConfirmed(false);
     setQuestionData(null);
-    resetAnswerFeedback();
-    setHints([]);
     setIsGeneratingQuestion(false);
-    setIsCheckingAnswer(false);
-    setNumericAnswer("");
-    setTrueFalseAnswer("");
-    setMultiChoiceSelections([]);
-    if (editor) {
-      editor.commands.setContent("");
-    }
-  }, [editor, resetAnswerFeedback]);
+    resetAnswerState();
+  }, [resetAnswerState]);
 
   const handleRemoveSelection = useCallback((index: number) => {
     setSelections((prev) => prev.filter((_, i) => i !== index));
@@ -494,17 +494,19 @@ export default function EthArenaPage() {
   const handleNumericChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
       setNumericAnswer(event.target.value);
-      resetAnswerFeedback();
+      setIsAnswerCorrect(null);
+      setShowSolution(false);
     },
-    [resetAnswerFeedback],
+    [],
   );
 
   const handleTrueFalseSelect = useCallback(
     (value: "True" | "False") => {
       setTrueFalseAnswer((prev) => (prev === value ? "" : value));
-      resetAnswerFeedback();
+      setIsAnswerCorrect(null);
+      setShowSolution(false);
     },
-    [resetAnswerFeedback],
+    [],
   );
 
   const handleToggleMultiChoice = useCallback(
@@ -516,9 +518,10 @@ export default function EthArenaPage() {
         }
         return prev.filter((item) => item !== index);
       });
-      resetAnswerFeedback();
+      setIsAnswerCorrect(null);
+      setShowSolution(false);
     },
-    [resetAnswerFeedback],
+    [],
   );
 
   const handleToggleSolution = useCallback(() => {
@@ -596,15 +599,6 @@ export default function EthArenaPage() {
     }
   }, [selectionConfirmed, selections.length]);
 
-  const resetAnswerState = useCallback(() => {
-    setNumericAnswer("");
-    setTrueFalseAnswer("");
-    setMultiChoiceSelections([]);
-    setIsCheckingAnswer(false);
-    resetAnswerFeedback();
-    setHints([]);
-  }, []);
-
   useEffect(() => {
     resetAnswerState();
   }, [editor, questionData?.id, resetAnswerState]);
@@ -614,11 +608,12 @@ export default function EthArenaPage() {
       const maxIndex = multiChoiceOptions.length;
       const filtered = prev.filter((index) => index < maxIndex);
       if (filtered.length !== prev.length) {
-        resetAnswerFeedback();
+        setIsAnswerCorrect(null);
+        setShowSolution(false);
       }
       return filtered;
     });
-  }, [multiChoiceOptions.length, resetAnswerFeedback]);
+  }, [multiChoiceOptions.length]);
 
   const contentWidth = useMemo(() => {
     if (renderedPages.length === 0) return 0;
@@ -1018,8 +1013,7 @@ export default function EthArenaPage() {
                 <div className="flex flex-row gap-2">
                   {questionData?.aiGen && <FlagDialog questionId={questionData.id} onFlagged={() => {
                     setQuestionData(null);
-                    setHints([]);
-                    resetAnswerFeedback();
+                    resetAnswerState();
                   }} />}
                   <Button
                     type="button"
