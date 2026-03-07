@@ -29,10 +29,12 @@ try:
     from qdrant_client import QdrantClient
     from qdrant_client.models import Distance, PointStruct, VectorParams
 except ImportError as exc:  # pragma: no cover - optional dependency
-    raise SystemExit("Missing dependency 'qdrant-client'. Install it with 'pip install qdrant-client'.") from exc
+    raise SystemExit(
+        "Missing dependency 'qdrant-client'. Install it with 'pip install qdrant-client'."
+    ) from exc
 
 from backend.app.config import embedding_config
-from scripts.parse_answers import iter_merged_questions
+from scripts.data.parse_answers import iter_merged_questions
 
 
 DEFAULT_MODEL_ID = "onnx-community/embeddinggemma-300m-ONNX"
@@ -47,7 +49,11 @@ USE_CUDA = True
 def _ensure_embedding_session(model_id: str | None = None) -> None:
     """Load the ONNX embedding model and tokenizer, preferring CoreML acceleration."""
     global USE_CUDA
-    global EMBEDDING_MODEL_ID, _EMBEDDING_SESSION, _EMBEDDING_TOKENIZER, _EMBEDDING_PROVIDERS
+    global \
+        EMBEDDING_MODEL_ID, \
+        _EMBEDDING_SESSION, \
+        _EMBEDDING_TOKENIZER, \
+        _EMBEDDING_PROVIDERS
 
     target_model = model_id or EMBEDDING_MODEL_ID or DEFAULT_MODEL_ID
     if EMBEDDING_MODEL_ID != target_model:
@@ -63,7 +69,9 @@ def _ensure_embedding_session(model_id: str | None = None) -> None:
 
     sess_options = ort.SessionOptions()
     try:
-        sess_options.add_session_config_entry("gpu_mem_limit", str(40 * 1024 * 1024 * 1024))
+        sess_options.add_session_config_entry(
+            "gpu_mem_limit", str(40 * 1024 * 1024 * 1024)
+        )
     except AttributeError:
         pass
     sess_options.enable_mem_pattern = False
@@ -81,7 +89,9 @@ def _ensure_embedding_session(model_id: str | None = None) -> None:
     providers.append("CPUExecutionProvider")
 
     try:
-        session = ort.InferenceSession(model_path, sess_options=sess_options, providers=providers)
+        session = ort.InferenceSession(
+            model_path, sess_options=sess_options, providers=providers
+        )
     except Exception:
         session = ort.InferenceSession(model_path, sess_options=sess_options)
 
@@ -103,10 +113,8 @@ def embed_strings(items: List[str]) -> List[List[float]]:
     encoded = _EMBEDDING_TOKENIZER(items, padding=True, return_tensors="np")
     try:
         outputs = _EMBEDDING_SESSION.run(None, encoded.data)
-    except Exception as exc:
+    except Exception:
         if "CUDAExecutionProvider" in _EMBEDDING_PROVIDERS and USE_CUDA:
-            # Retry without CUDA
-            
             print("CUDA execution failed, retrying on CPU/CoreML.", file=sys.stderr)
             USE_CUDA = False
             _ensure_embedding_session()
@@ -135,16 +143,16 @@ class QuestionRecord:
     """Transient representation of a Qdrant point."""
 
     identifier: str
-    # JSON text used for embedding so the vector reflects the full question structure.
     embedding_text: str
-    # Metadata payload persisted alongside the vector.
     payload: dict
 
 
 RECORD_NAMESPACE = UUID("e2c1d8de-1c5c-4e35-9ec1-4c4819f779f8")
 
 
-def chunked(items: Sequence[QuestionRecord], size: int) -> Iterator[Sequence[QuestionRecord]]:
+def chunked(
+    items: Sequence[QuestionRecord], size: int
+) -> Iterator[Sequence[QuestionRecord]]:
     """Yield fixed-size slices from the given sequence."""
     for start in range(0, len(items), size):
         yield items[start : start + size]
@@ -215,16 +223,24 @@ def render_progress(processed: int, total: int, *, width: int = 40) -> None:
     filled = int(round(width * fraction))
     bar = "#" * filled + "-" * (width - filled)
     end = "\n" if processed >= total else ""
-    print(f"\rProgress [{bar}] {processed}/{total}", end=end, file=sys.stderr, flush=True)
+    print(
+        f"\rProgress [{bar}] {processed}/{total}", end=end, file=sys.stderr, flush=True
+    )
 
 
 def iter_question_nodes(
     question: dict, inherited_answer: object = None, path: str = ""
 ) -> Iterator[Tuple[dict, object, str]]:
     """Depth-first traversal over a question dict and all its sub-questions."""
-    current_answer = question.get("validated_answer", inherited_answer) if isinstance(question, dict) else inherited_answer
+    current_answer = (
+        question.get("validated_answer", inherited_answer)
+        if isinstance(question, dict)
+        else inherited_answer
+    )
     yield question, current_answer, path
-    sub_questions = question.get("sub_questions") if isinstance(question, dict) else None
+    sub_questions = (
+        question.get("sub_questions") if isinstance(question, dict) else None
+    )
     if isinstance(sub_questions, list):
         for idx, child in enumerate(sub_questions):
             if isinstance(child, dict):
@@ -233,7 +249,7 @@ def iter_question_nodes(
 
 
 def _embed_texts(texts: List[str]) -> List[List[float]]:
-    """Wrapper for embedding strings (for multiprocessing compatibility)."""
+    """Wrapper for embedding strings."""
     return embed_strings(texts)
 
 
@@ -248,16 +264,21 @@ def build_records(root: Path) -> List[QuestionRecord]:
             continue
         for question_index, question in enumerate(questions):
             root_path_token = str(question_index)
-            for node, validated_answer, node_path in iter_question_nodes(question, path=root_path_token):
+            for node, validated_answer, node_path in iter_question_nodes(
+                question, path=root_path_token
+            ):
                 question_entry = deepcopy(node)
                 final_answer_text = extract_final_answer_text(validated_answer)
                 embedding_source = sanitize_question_for_embedding(question_entry)
-                embedding_text = json.dumps(embedding_source, ensure_ascii=False, sort_keys=True)
+                embedding_text = json.dumps(
+                    embedding_source, ensure_ascii=False, sort_keys=True
+                )
                 if not embedding_text.strip():
                     continue
-                record_id_source = f"{relative_path}:{node_path}:{question_entry.get('id') or ''}"
+                record_id_source = (
+                    f"{relative_path}:{node_path}:{question_entry.get('id') or ''}"
+                )
                 record_identifier = uuid5(RECORD_NAMESPACE, record_id_source).hex
-                # Payload mirrors what we want to inspect from Qdrant later.
                 payload = {
                     "source_file": str(relative_path),
                     "question_id": question_entry.get("id"),
@@ -278,8 +299,10 @@ def build_records(root: Path) -> List[QuestionRecord]:
     return records
 
 
-def ensure_collection(client: QdrantClient, *, collection: str, vector_size: int, recreate: bool) -> None:
-    """Create (optionally recreating) the target Qdrant collection with the right vector size."""
+def ensure_collection(
+    client: QdrantClient, *, collection: str, vector_size: int, recreate: bool
+) -> None:
+    """Create the target collection if needed."""
     if client.collection_exists(collection):
         if recreate:
             client.delete_collection(collection_name=collection)
@@ -314,7 +337,9 @@ def fetch_existing_ids(client: QdrantClient, collection: str) -> set[str]:
 
 def parse_args() -> argparse.Namespace:
     """CLI definition for source location, batching, and Qdrant connectivity."""
-    parser = argparse.ArgumentParser(description="Embed question JSON files and push them to Qdrant.")
+    parser = argparse.ArgumentParser(
+        description="Embed question JSON files and push them to Qdrant."
+    )
     parser.add_argument(
         "root",
         nargs="?",
@@ -328,9 +353,7 @@ def parse_args() -> argparse.Namespace:
         help="Number of questions to embed and upsert per batch (default: %(default)s).",
     )
     parser.add_argument(
-        "--qdrant-host",
-        default="localhost",
-        help="Qdrant host (default: %(default)s).",
+        "--qdrant-host", default="localhost", help="Qdrant host (default: %(default)s)."
     )
     parser.add_argument(
         "--qdrant-port",
@@ -401,13 +424,23 @@ def main() -> None:
             existing_ids = fetch_existing_ids(client, args.collection_name)
             if existing_ids:
                 original_count = len(records)
-                records = [record for record in records if record.identifier not in existing_ids]
+                records = [
+                    record
+                    for record in records
+                    if record.identifier not in existing_ids
+                ]
                 skipped_existing = original_count - len(records)
     elif args.skip_existing:
-        print("Skipping existing records requires a live Qdrant connection; flag ignored in dry-run mode.", file=sys.stderr)
+        print(
+            "Skipping existing records requires a live Qdrant connection; flag ignored in dry-run mode.",
+            file=sys.stderr,
+        )
 
     if not records:
-        print("No new questions to process after skipping existing entries.", file=sys.stderr)
+        print(
+            "No new questions to process after skipping existing entries.",
+            file=sys.stderr,
+        )
         if client:
             client.close()
         return
@@ -419,10 +452,15 @@ def main() -> None:
     processed_records = 0
     total_records = len(records)
 
-    batches = [records[i : i + args.batch_size] for i in range(0, len(records), args.batch_size)]
+    batches = [
+        records[i : i + args.batch_size]
+        for i in range(0, len(records), args.batch_size)
+    ]
     render_progress(0, total_records)
 
-    def handle_embeddings(batch: Sequence[QuestionRecord], embeddings: List[List[float]]) -> None:
+    def handle_embeddings(
+        batch: Sequence[QuestionRecord], embeddings: List[List[float]]
+    ) -> None:
         nonlocal vector_size, total_inserted, processed_records
 
         if not embeddings:
@@ -435,8 +473,7 @@ def main() -> None:
             vector_size = current_size
             if vector_size != embedding_config.embeddingSize:
                 print(
-                    f"Warning: embedding_config size {embedding_config.embeddingSize} "
-                    f"differs from model output {vector_size}. Using model output size.",
+                    f"Warning: embedding_config size {embedding_config.embeddingSize} differs from model output {vector_size}. Using model output size.",
                     file=sys.stderr,
                 )
             if client:
@@ -447,7 +484,9 @@ def main() -> None:
                     recreate=args.recreate,
                 )
         elif current_size != vector_size:
-            raise RuntimeError(f"Inconsistent embedding sizes: expected {vector_size}, got {current_size}")
+            raise RuntimeError(
+                f"Inconsistent embedding sizes: expected {vector_size}, got {current_size}"
+            )
 
         if args.dry_run:
             processed_records += len(batch)
@@ -463,6 +502,7 @@ def main() -> None:
         total_inserted += len(points)
         processed_records += len(batch)
         render_progress(processed_records, total_records)
+
     try:
         if args.workers > 1:
             with ProcessPoolExecutor(
@@ -471,7 +511,9 @@ def main() -> None:
                 initargs=(EMBEDDING_MODEL_ID, USE_CUDA),
             ) as executor:
                 futures = [
-                    executor.submit(_embed_texts, [record.embedding_text for record in batch])
+                    executor.submit(
+                        _embed_texts, [record.embedding_text for record in batch]
+                    )
                     for batch in batches
                 ]
                 for batch, future in zip(batches, futures):
@@ -484,7 +526,6 @@ def main() -> None:
     finally:
         if client:
             client.close()
-        # ensure trailing newline if progress did not complete
         if processed_records < total_records:
             print(file=sys.stderr)
 

@@ -1,17 +1,17 @@
 class APIClient {
-    private baseUrl: string;
-
-    constructor() {
+    private getBaseUrl(): string {
         const apiBase = process.env.NEXT_PUBLIC_BACKEND_URL;
-        // I know, real ugly 
-        this.baseUrl = apiBase?.replace(/\/+$/, '') || 'https://24.hackathon.ethz.ch/api';
+        if (!apiBase) {
+            throw new Error("NEXT_PUBLIC_BACKEND_URL is not configured");
+        }
+        return apiBase.replace(/\/+$/, '');
     }
 
     async fetchWithJsonResponse<T>(endpoint: string, options?: RequestInit): Promise<T> {
-        const response = await fetch(`${this.baseUrl}${endpoint}`, options);
+        const response = await fetch(`${this.getBaseUrl()}${endpoint}`, options);
 
         if (!response.ok) {
-            throw new Error('Network response was not ok');
+            throw new Error(`Network response was not ok: ${response.status}`);
         }
 
         return response.json();

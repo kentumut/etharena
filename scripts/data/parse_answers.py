@@ -17,11 +17,11 @@ from pathlib import Path
 from typing import Any, Iterable
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-REPO_ROOT = SCRIPT_DIR.parent
+REPO_ROOT = SCRIPT_DIR.parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from scripts.parse_questions import load_question_payload
+from scripts.data.parse_questions import load_question_payload
 
 
 @dataclass
@@ -54,7 +54,9 @@ def load_answer_payload(path: Path) -> dict[str, Any] | None:
         raise ValueError(f"Failed to parse JSON in {path}: {exc}") from exc
 
 
-def merge_question_answer(question_payload: dict[str, Any], answer_payload: dict[str, Any]) -> dict[str, Any]:
+def merge_question_answer(
+    question_payload: dict[str, Any], answer_payload: dict[str, Any]
+) -> dict[str, Any]:
     """Attach the validated answer block to each question node."""
     merged = deepcopy(question_payload)
     questions = merged.get("questions")
@@ -79,7 +81,9 @@ def iter_merged_questions(root: Path) -> Iterable[MergedQuestion]:
         if answer_payload is None:
             continue
         merged_payload = merge_question_answer(question_payload, answer_payload)
-        yield MergedQuestion(question_path=question_path, answer_path=answer_path, payload=merged_payload)
+        yield MergedQuestion(
+            question_path=question_path, answer_path=answer_path, payload=merged_payload
+        )
 
 
 def parse_args() -> argparse.Namespace:

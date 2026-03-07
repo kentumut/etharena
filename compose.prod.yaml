@@ -4,8 +4,10 @@ services:
     image: $DOCKER_BACKEND_IMAGE
     restart: unless-stopped
     depends_on:
-      - postgres
-      - qdrant
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
     environment:
       PRODUCTION: 1
       FRONTEND_URL: ${FRONTEND_URL}
@@ -14,6 +16,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
+      QDRANT_HOST: qdrant
+      QDRANT_PORT: 6333
     expose:
       - "8000"
     labels:
@@ -33,7 +37,8 @@ services:
     environment:
       NEXT_PUBLIC_BACKEND_URL: ${BACKEND_URL}
     depends_on:
-      - backend
+      backend:
+        condition: service_started
     #ports:
     #  - "3000:3000"
     expose:
@@ -80,6 +85,11 @@ services:
       - "5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
 volumes:
   qdrant_data:

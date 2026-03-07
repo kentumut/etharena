@@ -68,7 +68,11 @@ class Answer:
             return None
         if isinstance(payload, dict):
             choices = payload.get("choices") or []
-            return cls(kind="choices" if choices else "object", choices=list(choices), raw=payload)
+            return cls(
+                kind="choices" if choices else "object",
+                choices=list(choices),
+                raw=payload,
+            )
         return cls(kind=type(payload).__name__, raw=payload)
 
 
@@ -152,12 +156,16 @@ def summarize_questions(questions: Iterable[Question]) -> dict:
             if node.sub_questions:
                 summary["has_sub_questions"] = True
             answer_kind = node.answer.kind if node.answer else "none"
-            summary["answer_kinds"][answer_kind] = summary["answer_kinds"].get(answer_kind, 0) + 1
+            summary["answer_kinds"][answer_kind] = (
+                summary["answer_kinds"].get(answer_kind, 0) + 1
+            )
     return summary
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Parse question.json files into structured objects.")
+    parser = argparse.ArgumentParser(
+        description="Parse question.json files into structured objects."
+    )
     parser.add_argument(
         "root",
         nargs="?",
@@ -179,9 +187,15 @@ def main() -> None:
         questions = parse_question_file(path)
         if args.show_summary:
             summary = summarize_questions(questions)
-            types_repr = ", ".join(f"{k}:{v}" for k, v in sorted(summary["types"].items()))
-            answers_repr = ", ".join(f"{k}:{v}" for k, v in sorted(summary["answer_kinds"].items()))
-            print(f"{path}: total={summary['count']} types=[{types_repr}] answers=[{answers_repr}] subqs={summary['has_sub_questions']}")
+            types_repr = ", ".join(
+                f"{k}:{v}" for k, v in sorted(summary["types"].items())
+            )
+            answers_repr = ", ".join(
+                f"{k}:{v}" for k, v in sorted(summary["answer_kinds"].items())
+            )
+            print(
+                f"{path}: total={summary['count']} types=[{types_repr}] answers=[{answers_repr}] subqs={summary['has_sub_questions']}"
+            )
             continue
 
         print(f"{path}:")

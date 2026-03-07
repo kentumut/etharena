@@ -14,8 +14,6 @@ from .config import app_settings
 from .db.qdrant import initialize as initialize_db, close as close_db
 from .db.pg import init_pg_db, close_pg_db
 
-from .ai import client
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -27,8 +25,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Synthetic Tutor",
-    description="API for Synthetic Tutor",
+    title="ETH Arena API",
+    description="Backend API for ETH Arena",
     lifespan=lifespan,
     docs_url=None if app_settings.production else "/docs",
 )

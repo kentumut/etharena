@@ -1,6 +1,9 @@
 import asyncpg
 import os
+import asyncio
 from logging import getLogger
+
+from ..config import app_settings
 
 _logger = getLogger(__name__)
 
@@ -18,66 +21,67 @@ pool: asyncpg.Pool | None = None
 async def init_pg_db() -> None:
     global pool
     if pool is None:
-        try:
-            _logger.info("Initializing PostgreSQL database...")
-            _logger.info(
-                f"Attempting to connect to PostgreSQL at {DB_CONFIG['host']}:{DB_CONFIG['port']}"
-            )
-            _logger.info(
-                f"Database: {DB_CONFIG['database']}, User: {DB_CONFIG['user']}"
-            )
+        last_error: Exception | None = None
+        for attempt in range(1, app_settings.service_startup_retries + 1):
+            try:
+                _logger.info("Initializing PostgreSQL database...")
+                _logger.info(
+                    f"Attempting to connect to PostgreSQL at {DB_CONFIG['host']}:{DB_CONFIG['port']}"
+                )
+                _logger.info(
+                    f"Database: {DB_CONFIG['database']}, User: {DB_CONFIG['user']}"
+                )
 
-            pool = await asyncpg.create_pool(
-                user=DB_CONFIG["user"],
-                password=DB_CONFIG["password"],
-                database=DB_CONFIG["database"],
-                host=DB_CONFIG["host"],
-                port=DB_CONFIG["port"],
-                min_size=2,
-                max_size=10,
-                command_timeout=60,
-            )
+                pool = await asyncpg.create_pool(
+                    user=DB_CONFIG["user"],
+                    password=DB_CONFIG["password"],
+                    database=DB_CONFIG["database"],
+                    host=DB_CONFIG["host"],
+                    port=DB_CONFIG["port"],
+                    min_size=2,
+                    max_size=10,
+                    command_timeout=60,
+                )
 
-            _logger.info("PostgreSQL connection pool established successfully")
+                _logger.info("PostgreSQL connection pool established successfully")
 
-            # Create tables if they don't exist using a connection from the pool
-            async with pool.acquire() as conn:
-                # Create tables if they don't exist
-                await conn.execute("""
-                    CREATE TABLE IF NOT EXISTS answers (
-                        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-                        value TEXT NOT NULL,
-                        question_id UUID NOT NULL,
-                        user_id TEXT NOT NULL,
-                        created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-                    )
-                """)
+                async with pool.acquire() as conn:
+                    await conn.execute("""
+                        CREATE TABLE IF NOT EXISTS answers (
+                            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                            value TEXT NOT NULL,
+                            question_id UUID NOT NULL,
+                            user_id TEXT NOT NULL,
+                            created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+                        )
+                    """)
 
-                _logger.info("Answers table created/verified")
+                    await conn.execute("""
+                        CREATE INDEX IF NOT EXISTS idx_answers_user_id ON answers(user_id)
+                    """)
 
-                # Create index on user_id for faster queries
-                await conn.execute("""
-                    CREATE INDEX IF NOT EXISTS idx_answers_user_id ON answers(user_id)
-                """)
+                    await conn.execute("""
+                        CREATE INDEX IF NOT EXISTS idx_answers_question_id ON answers(question_id)
+                    """)
 
-                # Create index on question_id for faster queries
-                await conn.execute("""
-                    CREATE INDEX IF NOT EXISTS idx_answers_question_id ON answers(question_id)
-                """)
+                _logger.info("PostgreSQL initialization completed successfully")
+                return
 
-                _logger.info("Database indexes created/verified")
+            except Exception as e:
+                last_error = e
+                _logger.error(
+                    f"Failed to initialize PostgreSQL: {type(e).__name__}: {str(e)}"
+                )
+                pool = None
+                if attempt == app_settings.service_startup_retries:
+                    break
+                await asyncio.sleep(app_settings.service_startup_backoff_seconds)
 
-            _logger.info("PostgreSQL initialization completed successfully")
-
-        except Exception as e:
-            _logger.error(
-                f"Failed to initialize PostgreSQL: {type(e).__name__}: {str(e)}"
-            )
-            pool = None
-            raise
+        if last_error is not None:
+            raise last_error
 
 
-async def close_pg_db():
+async def close_pg_db() -> None:
     global pool
     if pool is not None:
         await pool.close()

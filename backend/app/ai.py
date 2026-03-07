@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 from typing import Any
 
 from google import genai
@@ -13,10 +14,16 @@ from .schemas import (
     CheckAnswerResponse,
 )
 from .db.qdrant import get_questions, put_questions, get_questions_by_id
-
-client = genai.Client().aio
+from .config import app_settings
 
 MODEL = "gemini-2.5-flash"
+
+
+def get_ai_client() -> Any:
+    api_key = app_settings.gemini_api_key or os.environ.get("GEMINI_API_KEY")
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY is required for AI-backed endpoints")
+    return genai.Client(api_key=api_key).aio
 
 
 EXTRACT_QUESTIONS_PROMPT = """You are an expert data extraction agent specializing in academic materials. Your task is to meticulously parse text from ETH exam sections, identify all questions, and convert them into a single, valid JSON object with a nested structure.
@@ -181,7 +188,7 @@ async def extract_question_from_file(
     The function sends the file to the AI model, extracts the JSON response,
     and validates it using the QuestionResponse Pydantic model.
     """
-    response = await client.models.generate_content(
+    response = await get_ai_client().models.generate_content(
         model=MODEL,
         contents=[
             genai.types.Part.from_text(text=EXTRACT_QUESTIONS_PROMPT),
@@ -297,7 +304,7 @@ async def generate_similar_question(
         similar_questions=similar_questions_text,
     )
 
-    response = await client.models.generate_content(
+    response = await get_ai_client().models.generate_content(
         model=MODEL,
         contents=[genai.types.Part.from_text(text=prompt)],
         config=genai.types.GenerateContentConfig(
@@ -431,7 +438,7 @@ async def generate_hint(questionId: str, previousHints: list[str] = []) -> str:
     )
 
     # Call the AI model
-    response = await client.models.generate_content(
+    response = await get_ai_client().models.generate_content(
         model=MODEL,
         contents=[genai.types.Part.from_text(text=prompt)],
         config=genai.types.GenerateContentConfig(
@@ -464,7 +471,7 @@ Determine if the user's answer is correct. Return your response in JSON format:
 {{"is_correct": true}} or {{"is_correct": false}}
 """
 
-    response = await client.models.generate_content(
+    response = await get_ai_client().models.generate_content(
         model=MODEL,
         contents=[genai.types.Part.from_text(text=prompt)],
         config=genai.types.GenerateContentConfig(
@@ -496,7 +503,7 @@ async def generate_feedback(
             question.answer if hasattr(question, "answer") else str(question)
         ),
     )
-    response = await client.models.generate_content(
+    response = await get_ai_client().models.generate_content(
         model=MODEL,
         contents=genai.types.Part.from_text(text=prompt),
         config={

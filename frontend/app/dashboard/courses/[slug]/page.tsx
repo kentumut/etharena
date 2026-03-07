@@ -135,8 +135,13 @@ function formatTerm(term: ExamEntry["term"]) {
   return term.toUpperCase()
 }
 
-export default function CourseDetailPage({ params }: { params: { slug: string } }) {
-  const course = courseDetails[params.slug]
+export default async function CourseDetailPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>
+}) {
+  const { slug } = await params
+  const course = courseDetails[slug]
 
   if (!course) {
     notFound()

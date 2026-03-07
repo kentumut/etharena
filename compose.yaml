@@ -8,12 +8,16 @@ services:
       args:
         BUILD_TARGET: dev
     depends_on:
-      - postgres
-      - qdrant
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
     env_file:
       - .env
     environment:
       - POSTGRES_HOST=postgres
+      - QDRANT_HOST=qdrant
+      - QDRANT_PORT=6333
     volumes:
       - ./backend/app:/app
     ports:
@@ -28,7 +32,8 @@ services:
       args:
         BUILD_TARGET: dev
     depends_on:
-      - backend
+      backend:
+        condition: service_started
     env_file:
       - .env
     environment:
@@ -63,6 +68,11 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-viscon_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
 volumes:
   qdrant_data:
